@@ -36,6 +36,7 @@ function buildPegs(){
       const x = 55 + off + i*(W-110-off*2)/(n-1||1) ;
       let k='bronze', p=rnd();
       if(p<.07)k='crit'; else if(p<.16)k='mult'; else if(p<.22)k='bomb'; else if(p<.29)k='wind'; else if(p<.35)k='prism'; else if(p<.41)k='shield';
+      if(k==='bronze' && y>=250 && y<=430 && Math.abs(x-W/2)<75) continue;
       S.pegs.push({x:x+(rnd()-.5)*8,y,k,lit:false,gone:false});
     }
   }
@@ -116,10 +117,11 @@ async function buildEnemyMesh(){
   const head = new THREE.Mesh(new THREE.SphereGeometry(.7,28,18), brass); head.position.y=1.7; head.castShadow=true; enemyG.add(head);
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(.5,.62,.35,20), copper); cap.position.y=2.3; enemyG.add(cap);
   const visor = new THREE.Mesh(new THREE.BoxGeometry(.9,.22,.3), iron); visor.position.set(0,1.75,.6); enemyG.add(visor);
-  for(const sx of [-.2,.2]){ const eye = new THREE.Mesh(new THREE.SphereGeometry(.09,12,8), eyeMat); eye.position.set(sx,1.75,.75); enemyG.add(eye); }
+  for(const sx of [-.2,.2]){ const eye = new THREE.Mesh(new THREE.SphereGeometry(.14,12,8), eyeMat); eye.position.set(sx,1.75,.75); enemyG.add(eye); }
   const g1 = gear(.6,10,.2,brass); g1.position.set(0,.2,1.0); g1.name='g'; enemyG.add(g1);
   const key = gear(.35,8,.12,copper); key.position.set(0,.6,-1.0); key.name='g'; enemyG.add(key);
   for(const sx of [-1,1]){ const arm = new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,2.0,12), iron); arm.position.set(sx*1.5,.3,0); arm.rotation.z = sx*.35; arm.castShadow=true; enemyG.add(arm); const fist=new THREE.Mesh(new THREE.SphereGeometry(.4,16,12), brass); fist.position.set(sx*1.9,-.6,0); enemyG.add(fist); }
+  { const eg=new THREE.PointLight(0x55bbff,14,9); eg.position.set(0,1.75,1.4); enemyG.add(eg); const bk=new THREE.PointLight(0xffaa55,10,12); bk.position.set(0,.5,-1.6); enemyG.add(bk); }
   enemyG.scale.setScalar(s*2.9); enemyG.position.set(0, wy(380), -3.4);
 }
 // 구슬
