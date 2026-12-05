@@ -121,6 +121,21 @@ async function buildEnemyMesh(){
   const g1 = gear(.6,10,.2,brass); g1.position.set(0,.2,1.0); g1.name='g'; enemyG.add(g1);
   const key = gear(.35,8,.12,copper); key.position.set(0,.6,-1.0); key.name='g'; enemyG.add(key);
   for(const sx of [-1,1]){ const arm = new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,2.0,12), iron); arm.position.set(sx*1.5,.3,0); arm.rotation.z = sx*.35; arm.castShadow=true; enemyG.add(arm); const fist=new THREE.Mesh(new THREE.SphereGeometry(.4,16,12), brass); fist.position.set(sx*1.9,-.6,0); enemyG.add(fist); }
+  { // 적마다 다른 외형: 눈 색, 머리 장식, 후광, 가슴 코어
+    const vi=S.stage%6, VAR=[{eye:0x66ccff,deco:'antenna'},{eye:0x66ffd5,deco:'hood'},{eye:0xff5533,deco:'crown'},{eye:0xffcc33,deco:'plume'},{eye:0xff8844,deco:'horns'},{eye:0xff3366,deco:'crown2'}][vi];
+    const em=new THREE.MeshStandardMaterial({color:VAR.eye,emissive:VAR.eye,emissiveIntensity:3});
+    enemyG.children.forEach(c=>{ if(c.material===eyeMat) c.material=em; });
+    const glow=new THREE.MeshStandardMaterial({color:VAR.eye,emissive:VAR.eye,emissiveIntensity:2.2,metalness:.3,roughness:.3});
+    const core=new THREE.Mesh(new THREE.SphereGeometry(.42,20,14),glow); core.position.set(0,.2,.95); enemyG.add(core);
+    const coreRing=new THREE.Mesh(new THREE.TorusGeometry(.62,.07,10,28),brass); coreRing.position.set(0,.2,.95); enemyG.add(coreRing);
+    const halo=new THREE.Mesh(new THREE.TorusGeometry(1.25,.06,10,48),glow); halo.position.set(0,1.75,-.7); halo.name='g'; enemyG.add(halo);
+    const spk=(n,r,h,y,zz,mat,tilt)=>{ for(let i=0;i<n;i++){ const a=(i/(n-1)-.5)*Math.PI*tilt; const c=new THREE.Mesh(new THREE.ConeGeometry(.1,h,8),mat); c.position.set(Math.sin(a)*r,y+Math.cos(a)*.1,zz); c.rotation.z=-a; enemyG.add(c); } };
+    if(VAR.deco==='antenna'){ const a=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,.9,8),iron); a.position.set(0,2.9,0); enemyG.add(a); const b=new THREE.Mesh(new THREE.SphereGeometry(.14,12,10),glow); b.position.set(0,3.4,0); enemyG.add(b); }
+    if(VAR.deco==='hood'){ const h=new THREE.Mesh(new THREE.ConeGeometry(.85,1.2,24),copper); h.position.set(0,2.65,0); enemyG.add(h); }
+    if(VAR.deco==='crown'||VAR.deco==='crown2'){ spk(VAR.deco==='crown'?5:7,.62,.7,2.7,0,brass,1.7); if(VAR.deco==='crown2'){ const h2=new THREE.Mesh(new THREE.TorusGeometry(1.7,.05,10,48),glow); h2.position.set(0,1.75,-.9); h2.name='g'; enemyG.add(h2); } }
+    if(VAR.deco==='plume'){ const p=new THREE.Mesh(new THREE.ConeGeometry(.22,1.2,10),glow); p.position.set(0,3.0,-.2); p.rotation.x=-.5; enemyG.add(p); }
+    if(VAR.deco==='horns'){ for(const sx of [-1,1]){ const h=new THREE.Mesh(new THREE.ConeGeometry(.17,1.1,10),brass); h.position.set(sx*.62,2.6,0); h.rotation.z=-sx*.7; enemyG.add(h); const pd=new THREE.Mesh(new THREE.SphereGeometry(.55,16,12),copper); pd.position.set(sx*1.15,1.2,0); pd.scale.set(1,.7,1); enemyG.add(pd); } }
+  }
   { const eg=new THREE.PointLight(0x55bbff,14,9); eg.position.set(0,1.75,1.4); enemyG.add(eg); const bk=new THREE.PointLight(0xffaa55,10,12); bk.position.set(0,.5,-1.6); enemyG.add(bk); }
   enemyG.scale.setScalar(s*2.9); enemyG.position.set(0, wy(380), -3.4);
 }
