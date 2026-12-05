@@ -255,8 +255,7 @@ function frame(now){
   for(const p of S.pegs){ if(!p.mesh)continue; const t = p.lit?1:0; const m=p.mesh.material; m.emissiveIntensity += (Math.max(t*2.2,p.base||0) - m.emissiveIntensity)*Math.min(1,dt*10); p.mesh.scale.setScalar(1+(p.lit?.08:0)); if(p.ring) p.ring.rotation.z += dt; }
   S.balls.forEach(b=>b.mesh.position.set(wx(b.x),wy(b.y),.3));
   if(S.phase==='aim'){ const a=S.aim, pts2=[]; let x=W/2,y=60,vx=Math.cos(a)*620,vy=Math.sin(a)*620; for(let i=0;i<70;i++){ pts2.push(new THREE.Vector3(wx(x),wy(y),.35)); for(let k=0;k<2;k++){ vy+=G*.008; x+=vx*.008; y+=vy*.008; } if(y>H)break; let hit=false; for(const p of S.pegs){ if(Math.hypot(x-p.x,y-p.y)<PEG_R+BALL_R){ hit=true; break; } } if(hit||x<10||x>W-10)break; } if(pts2.length>1){ try{ aimLine.geometry.setFromPoints(pts2); aimLine.computeLineDistances(); aimLine.visible=true; }catch(e){ aimLine.visible=false; } } launcher.rotation.z = a-Math.PI/2+Math.PI; launcher.position.set(wx(W/2),wy(60),.4); } else aimLine.visible=false;
-  const waves=[]; const waveGeo=new THREE.RingGeometry(.8,1,40);
-function wave(x,y,c,sz){ const m=new THREE.Mesh(waveGeo,new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.9,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide})); m.position.set(x,y,.6); scene.add(m); waves.push({m,t:0,sz}); }
+  for(let i=waves.length-1;i>=0;i--){ const w=waves[i]; w.t+=dt; const k=w.t/.7; if(k>=1){ scene.remove(w.m); w.m.material.dispose(); waves.splice(i,1); continue; } const s=.3+w.sz*(1-Math.pow(1-k,2)); w.m.scale.set(s,s,1); w.m.material.opacity=.9*(1-k); }
 // 증기 입자
   for(let i=0;i<MAXP;i++){ if(pLife[i]>0){ pLife[i]-=dt; pPos[i*3]+=pVel[i].x*dt; pPos[i*3+1]+=pVel[i].y*dt; pPos[i*3+2]+=pVel[i].z*dt; if(pLife[i]<=0)pPos[i*3+2]=-100; } } pGeo.attributes.position.needsUpdate=true;
   // 카메라 연출: 콤보 줌, 흔들림
