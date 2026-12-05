@@ -91,7 +91,8 @@ async function loadKenney(){
 loadKenney().then(()=>{ window.__kenney=true; }).catch(e=>console.error('kenney',e));
 // 못
 const pegGroup = new THREE.Group(); scene.add(pegGroup); const pegMeshes = [];
-const gBase=new THREE.CylinderGeometry(PEG_R*U*1.15, PEG_R*U*1.3, .3, 28), gDome=new THREE.SphereGeometry(PEG_R*U*.95,28,14,0,Math.PI*2,0,Math.PI/2), gRim=new THREE.TorusGeometry(PEG_R*U*1.12,.05,8,32), gRiv=new THREE.SphereGeometry(.05,8,6);
+const VS=1.3; // 못 시각 크기 배율(충돌 반경은 그대로)
+const gBase=new THREE.CylinderGeometry(PEG_R*U*VS*1.15, PEG_R*U*VS*1.3, .3, 28), gDome=new THREE.SphereGeometry(PEG_R*U*VS*.95,28,14,0,Math.PI*2,0,Math.PI/2), gRim=new THREE.TorusGeometry(PEG_R*U*VS*1.12,.05,8,32), gRiv=new THREE.SphereGeometry(.05,8,6);
 function buildPegMeshes(){
   pegGroup.clear(); pegMeshes.length = 0;
   for(const p of S.pegs){
@@ -100,8 +101,8 @@ function buildPegMeshes(){
     const rim=new THREE.Mesh(gRim, copper); rim.position.set(x,y,.16); pegGroup.add(rim);
     const m = new THREE.Mesh(gDome, new THREE.MeshStandardMaterial({color:K.c, metalness:.7, roughness:.22, emissive:K.e, emissiveIntensity:p.k==='bronze'?0:.35}));
     m.rotation.x = Math.PI/2; m.position.set(x, y, .15); m.castShadow = true; pegGroup.add(m); p.mesh = m; p.base=p.k==='bronze'?0:.35; pegMeshes.push(m);
-    for(let i=0;i<4;i++){ const a=i*Math.PI/2+Math.PI/4; const r=new THREE.Mesh(gRiv, brass); r.position.set(x+Math.cos(a)*PEG_R*U*1.2, y+Math.sin(a)*PEG_R*U*1.2, .17); pegGroup.add(r); }
-    if(p.k!=='bronze'){ const ring = new THREE.Mesh(new THREE.TorusGeometry(PEG_R*U*.6,.035,8,24), new THREE.MeshStandardMaterial({color:K.e,emissive:K.e,emissiveIntensity:1.6})); ring.position.set(x,y,.5); pegGroup.add(ring); p.ring = ring; }
+    for(let i=0;i<4;i++){ const a=i*Math.PI/2+Math.PI/4; const r=new THREE.Mesh(gRiv, brass); r.position.set(x+Math.cos(a)*PEG_R*U*VS*1.2, y+Math.sin(a)*PEG_R*U*VS*1.2, .17); pegGroup.add(r); }
+    if(p.k!=='bronze'){ const ring = new THREE.Mesh(new THREE.TorusGeometry(PEG_R*U*VS*.6,.035,8,24), new THREE.MeshStandardMaterial({color:K.e,emissive:K.e,emissiveIntensity:1.6})); ring.position.set(x,y,.5); pegGroup.add(ring); p.ring = ring; }
   }
 }
 // 적 (태엽 인형)
