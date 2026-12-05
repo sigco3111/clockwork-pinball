@@ -112,21 +112,21 @@ async function buildEnemyMesh(){
   enemyG.clear(); const s = 1 + Math.min(S.stage,4)*.08;
   const tn=['machine','cog-b','pipe-large-valve'][S.stage%3]; const torso = _ready[tn] ? _ready[tn].clone(true) : null;
   if(S.enemy&&S.enemy.hp<=0&&false)return;
-  if(torso){ torso.scale.setScalar(1.7); torso.position.set(0,-1.5,0); enemyG.add(torso); }
+  if(torso){ torso.scale.setScalar(1.05); torso.position.set(0,-1.0,-.9); enemyG.add(torso); }
   else { const body = new THREE.Mesh(new THREE.BoxGeometry(1.6,1.8,1.1), copper); body.position.y=-.2; enemyG.add(body); }
   const head = new THREE.Mesh(new THREE.SphereGeometry(.7,28,18), brass); head.position.y=1.7; head.castShadow=true; enemyG.add(head);
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(.5,.62,.35,20), copper); cap.position.y=2.3; enemyG.add(cap);
   const visor = new THREE.Mesh(new THREE.BoxGeometry(.9,.22,.3), iron); visor.position.set(0,1.75,.6); enemyG.add(visor);
   for(const sx of [-.2,.2]){ const eye = new THREE.Mesh(new THREE.SphereGeometry(.14,12,8), eyeMat); eye.position.set(sx,1.75,.75); enemyG.add(eye); }
-  const g1 = gear(.6,10,.2,brass); g1.position.set(0,.2,1.0); g1.name='g'; enemyG.add(g1);
+  const g1 = gear(.38,10,.14,brass); g1.position.set(0,-.5,.7); g1.name='g'; enemyG.add(g1);
   const key = gear(.35,8,.12,copper); key.position.set(0,.6,-1.0); key.name='g'; enemyG.add(key);
   for(const sx of [-1,1]){ const arm = new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,2.0,12), iron); arm.position.set(sx*1.5,.3,0); arm.rotation.z = sx*.35; arm.castShadow=true; enemyG.add(arm); const fist=new THREE.Mesh(new THREE.SphereGeometry(.4,16,12), brass); fist.position.set(sx*1.9,-.6,0); enemyG.add(fist); }
   { // 적마다 다른 외형: 눈 색, 머리 장식, 후광, 가슴 코어
     const vi=S.stage%6, VAR=[{eye:0x66ccff,deco:'antenna'},{eye:0x66ffd5,deco:'hood'},{eye:0xff5533,deco:'crown'},{eye:0xffcc33,deco:'plume'},{eye:0xff8844,deco:'horns'},{eye:0xff3366,deco:'crown2'}][vi];
     const em=new THREE.MeshStandardMaterial({color:VAR.eye,emissive:VAR.eye,emissiveIntensity:3});
     enemyG.children.forEach(c=>{ if(c.material===eyeMat) c.material=em; });
-    const glow=new THREE.MeshStandardMaterial({color:VAR.eye,emissive:VAR.eye,emissiveIntensity:2.2,metalness:.3,roughness:.3});
-    const core=new THREE.Mesh(new THREE.SphereGeometry(.42,20,14),glow); core.position.set(0,.2,.95); enemyG.add(core);
+    const glow=new THREE.MeshStandardMaterial({color:VAR.eye,emissive:VAR.eye,emissiveIntensity:.9,metalness:.3,roughness:.3});
+    const core=new THREE.Mesh(new THREE.SphereGeometry(.3,20,14),glow); core.position.set(0,.2,.95); enemyG.add(core);
     const coreRing=new THREE.Mesh(new THREE.TorusGeometry(.62,.07,10,28),brass); coreRing.position.set(0,.2,.95); enemyG.add(coreRing);
     const halo=new THREE.Mesh(new THREE.TorusGeometry(1.25,.06,10,48),glow); halo.position.set(0,1.75,-.7); halo.name='g'; enemyG.add(halo);
     const spk=(n,r,h,y,zz,mat,tilt)=>{ for(let i=0;i<n;i++){ const a=(i/(n-1)-.5)*Math.PI*tilt; const c=new THREE.Mesh(new THREE.ConeGeometry(.1,h,8),mat); c.position.set(Math.sin(a)*r,y+Math.cos(a)*.1,zz); c.rotation.z=-a; enemyG.add(c); } };
