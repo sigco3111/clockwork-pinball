@@ -201,7 +201,7 @@ function enemyTurn(){
   later(()=>{ if(S.pHp<=0){ lose(); } else nextAim(); }, .8);
 }
 function nextAim(){ for(const p of S.pegs){ if(p.lit){ p.lit=false; } } S.phase='aim'; hud(); }
-function win(){ flash('적 격파'); S.stage++;
+function win(){ flash('적 격파'); S.stage++; puff(W/2,380,90); wave(0,wy(380),0xffe080,4.5); setTimeout(()=>wave(0,wy(380),0x66ccff,3.2),160); S.shake=1.6; enemyFlash=1; beep(520,.25,'triangle',.2); noise(.5,.3,1800);
   if(S.stage>=ENEMIES.length){ S.stats.clears++; showMsg('시계탑 정복! (프로토타입 끝)', '다시 시작', ()=>{ S.stage=0; S.pHp=S.pMax=75; S.relics=[]; S.orb=null; reset(); }); return; }
   const pool=[...RELICS.filter(r=>!has(r.id)).map(r=>({...r,kind:'유물'})),...ORBS.filter(o=>o.id!==S.orb).map(o=>({...o,kind:'오브'}))].sort(()=>Math.random()-.5).slice(0,2); pool.push({id:'rest',name:'정비소',desc:'압력계 +30 회복',kind:'정비'});
   showChoice(`${REGIONS[Math.min(2,S.stage>>1)].n} - 다음: ${ENEMIES[S.stage%ENEMIES.length].name}. 보상을 고르세요`, pool, c=>{
