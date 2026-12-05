@@ -6,12 +6,12 @@
 html,body{margin:0;height:100%;background:radial-gradient(ellipse at center,#2a1a0e,#0b0705);color:#f3dfb8;font-family:'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR','Noto Sans CJK KR',system-ui,sans-serif;overflow:hidden;touch-action:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block}
 .hud{position:fixed;left:0;right:0;pointer-events:none;padding:8px 12px;text-shadow:0 1px 3px #000}
-#top{top:0;display:flex;justify-content:space-between;gap:8px;font-size:14px}
+#top{top:0;display:flex;justify-content:space-between;gap:8px;font-size:16px;font-weight:600;padding-top:calc(8px + env(safe-area-inset-top));background:linear-gradient(#000c,#0000)}
 #bar{height:10px;border-radius:5px;background:#3b2616;overflow:hidden;border:1px solid #8a5a2b;margin-top:3px;min-width:140px}
 #bar i{display:block;height:100%;background:linear-gradient(#ff9a3c,#c4421a);width:100%;transition:width .3s}
 #bar.pl i{background:linear-gradient(#7fe0c8,#2b8f84)}
 #intent{font-size:13px;color:#ffd27a}
-#bot{bottom:0;display:flex;justify-content:space-between;align-items:flex-end;font-size:14px}
+#bot{bottom:0;display:flex;justify-content:space-between;align-items:flex-end;font-size:16px;padding-bottom:calc(8px + env(safe-area-inset-bottom));background:linear-gradient(#0000,#000c)}
 button{pointer-events:auto;font:inherit;color:#2a1608;background:linear-gradient(#f2c46b,#c88a2e);border:2px solid #6b3f12;border-radius:10px;padding:10px 16px;box-shadow:0 2px 0 #4a2a0b}
 button:disabled{opacity:.45}
 #msgT{max-width:86vw;word-break:keep-all;line-height:1.45;padding:0 8px;box-sizing:border-box}
