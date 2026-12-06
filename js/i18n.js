@@ -1,8 +1,8 @@
 // i18n.js — KO/EN strings
 export const STR = {
   ko: {
-    title: '클락워크 핀볼',
-    subtitle: '톱니와 구슬의 탄막',
+    title: '심해 핀볼',
+    subtitle: '빛이 닿지 않는 곳의 탄막',
     seedLabel: '시드',
     seedHint: '비우면 무작위',
     start: '시작',
@@ -20,13 +20,13 @@ export const STR = {
     reachStage: '도달 단계',
     combo: '콤보',
     newBest: '신기록!',
-    funnelCatch: '깔때기 포획!',
-    loading: '기어 조립 중…',
+    funnelCatch: '조개 포획!',
+    loading: '잠수 중…',
     langBtn: 'EN',
   },
   en: {
-    title: 'CLOCKWORK PINBALL',
-    subtitle: 'gears & marbles',
+    title: 'ABYSSAL PINBALL',
+    subtitle: 'ricochet where light dies',
     seedLabel: 'SEED',
     seedHint: 'blank = random',
     start: 'START',
@@ -44,8 +44,8 @@ export const STR = {
     reachStage: 'STAGE REACHED',
     combo: 'COMBO',
     newBest: 'NEW BEST!',
-    funnelCatch: 'FUNNEL CATCH!',
-    loading: 'Assembling gears…',
+    funnelCatch: 'CLAM CATCH!',
+    loading: 'Descending…',
     langBtn: '한글',
   },
 };

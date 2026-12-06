@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>태엽 마도 핀볼</title>
+<title>심해 핀볼</title>
 <link rel="preload" href="assets/fonts/Galmuri11.woff2" as="font" type="font/woff2" crossorigin>
 <style>
   @font-face {
@@ -12,10 +12,10 @@
     font-display: swap;
   }
   :root {
-    --brass: #e8b64c;
-    --brass-dim: #8a6a30;
-    --ink: #07070a;
-    --panel: rgba(10, 9, 7, 0.92);
+    --brass: #59f2d8;
+    --brass-dim: #2a6a64;
+    --ink: #030609;
+    --panel: rgba(5, 9, 12, 0.92);
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { height: 100%; background: var(--ink); overflow: hidden; }
@@ -33,7 +33,7 @@
   #hud-tl { position: absolute; top: 10px; left: 12px; font-size: 13px; line-height: 1.5; text-shadow: 0 0 6px #000; }
   #hud-tl small { color: var(--brass-dim); font-size: 10px; letter-spacing: 1px; }
   #hud-tc { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); text-align: center; }
-  #hud-score { font-size: 30px; color: #ffd66b; text-shadow: 0 0 14px rgba(232,182,76,.45); }
+  #hud-score { font-size: 30px; color: #b8fff2; text-shadow: 0 0 14px rgba(89,242,216,.5); }
   #hud-best { font-size: 10px; color: var(--brass-dim); letter-spacing: 2px; }
   #hud-tr { position: absolute; top: 10px; right: 12px; display: flex; gap: 6px; pointer-events: auto; }
   .sq-btn {
@@ -41,19 +41,19 @@
     background: transparent; border: 1px solid var(--brass-dim);
     padding: 4px 8px; cursor: pointer; border-radius: 0;
   }
-  .sq-btn:hover { border-color: var(--brass); color: #ffd66b; }
-  .sq-btn.off { color: #55452a; }
+  .sq-btn:hover { border-color: var(--brass); color: #b8fff2; }
+  .sq-btn.off { color: #1c3a38; }
   #hud-bl { position: absolute; bottom: 10px; left: 12px; display: flex; gap: 4px; align-items: center; font-size: 11px; }
-  #hud-balls i { width: 9px; height: 9px; background: var(--brass); transform: rotate(45deg); display: inline-block; box-shadow: 0 0 6px rgba(232,182,76,.6); }
+  #hud-balls i { width: 9px; height: 9px; background: var(--brass); transform: rotate(45deg); display: inline-block; box-shadow: 0 0 6px rgba(89,242,216,.6); }
 
   /* popups */
   #popups { position: absolute; inset: 0; pointer-events: none; z-index: 6; overflow: hidden; }
   .pop {
     position: absolute; transform: translate(-50%, -50%);
-    font-size: 15px; color: #ffd66b; text-shadow: 0 0 8px rgba(0,0,0,.9);
+    font-size: 15px; color: #b8fff2; text-shadow: 0 0 8px rgba(0,0,0,.9);
     animation: popfly .95s ease-out forwards;
   }
-  .pop.crit { color: #ffe9a8; font-size: 18px; }
+  .pop.crit { color: #d8fff8; font-size: 18px; }
   @keyframes popfly {
     0% { opacity: 0; margin-top: 6px; }
     15% { opacity: 1; }
@@ -61,9 +61,9 @@
   }
   #toast {
     position: absolute; bottom: 84px; left: 50%; transform: translateX(-50%);
-    font-size: 15px; color: #ffd66b; letter-spacing: 2px;
+    font-size: 15px; color: #b8fff2; letter-spacing: 2px;
     opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 6;
-    text-shadow: 0 0 12px rgba(232,182,76,.6);
+    text-shadow: 0 0 12px rgba(89,242,216,.6);
   }
   #toast.show { opacity: 1; }
 
@@ -78,10 +78,10 @@
     background: var(--panel);
     border: 1px solid var(--brass-dim);
     padding: 26px 30px; text-align: center; min-width: 300px;
-    box-shadow: 0 0 40px rgba(0,0,0,.8), inset 0 0 24px rgba(232,182,76,.05);
+    box-shadow: 0 0 40px rgba(0,0,0,.8), inset 0 0 24px rgba(89,242,216,.05);
   }
-  .card h1 { font-size: 30px; color: #ffd66b; letter-spacing: 2px; text-shadow: 0 0 16px rgba(232,182,76,.5); margin-bottom: 2px; }
-  .card h2 { font-size: 22px; color: #ffd66b; letter-spacing: 3px; margin-bottom: 14px; }
+  .card h1 { font-size: 30px; color: #b8fff2; letter-spacing: 2px; text-shadow: 0 0 16px rgba(89,242,216,.5); margin-bottom: 2px; }
+  .card h2 { font-size: 22px; color: #b8fff2; letter-spacing: 3px; margin-bottom: 14px; }
   .card .sub { font-size: 10px; color: var(--brass-dim); letter-spacing: 4px; margin-bottom: 18px; }
   .seedrow { display: flex; gap: 6px; margin-bottom: 12px; align-items: center; }
   .seedrow label { font-size: 10px; letter-spacing: 2px; color: var(--brass-dim); }
@@ -93,17 +93,17 @@
   #seed-input:focus { border-color: var(--brass); }
   .big-btn {
     width: 100%; font-family: inherit; font-size: 17px; letter-spacing: 3px;
-    background: var(--brass); color: #17110a; border: 0; border-radius: 0;
+    background: var(--brass); color: #06110e; border: 0; border-radius: 0;
     padding: 12px 0; cursor: pointer; margin-top: 6px;
   }
-  .big-btn:hover { background: #ffd66b; }
-  .credit { font-size: 9px; color: #55452a; letter-spacing: 2px; margin-top: 14px; }
+  .big-btn:hover { background: #b8fff2; }
+  .credit { font-size: 9px; color: #1c3a38; letter-spacing: 2px; margin-top: 14px; }
   .srow {
     display: flex; justify-content: space-between; gap: 30px;
-    font-size: 14px; padding: 5px 0; border-bottom: 1px solid #241c10;
+    font-size: 14px; padding: 5px 0; border-bottom: 1px solid #0e2422;
   }
-  .srow b { color: #ffd66b; font-weight: normal; }
-  .newbest { margin-top: 10px; color: #ffe9a8; letter-spacing: 3px; font-size: 15px; animation: blink 1s steps(2) infinite; }
+  .srow b { color: #b8fff2; font-weight: normal; }
+  .newbest { margin-top: 10px; color: #d8fff8; letter-spacing: 3px; font-size: 15px; animation: blink 1s steps(2) infinite; }
   @keyframes blink { 50% { opacity: 0.35; } }
 
   #loading {
@@ -149,7 +149,7 @@
 
   <div class="panel" id="panel-title">
     <div class="card">
-      <div class="sub">CLOCKWORK ARCANA PINBALL</div>
+      <div class="sub">ABYSSAL PINBALL</div>
       <h1 data-i18n="title">태엽 마도 핀볼</h1>
       <div class="sub" data-i18n="subtitle">톱니와 구슬의 탄막</div>
       <div class="seedrow">

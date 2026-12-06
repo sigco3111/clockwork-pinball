@@ -211,13 +211,13 @@ function sink(type, e){
     hud();
   } else if (type === 'bumper'){
     S.bumperPulseAt(e.x, e.y);
-    S.burst(e.x, e.y, 0xe8b64c, 8, 200);
+    S.burst(e.x, e.y, 0x59f2d8, 8, 200);
     S.addTrauma(0.1);
     SND.bumperSnd();
   } else if (type === 'bomb'){
-    S.burst(e.x, e.y, 0xb46bff, 30, 420);
-    S.shardBurst(e.x, e.y, 0xb46bff, 16);
-    S.shockwave(e.x, e.y, 0xb46bff, 150);
+    S.burst(e.x, e.y, 0xff8a3c, 30, 420);
+    S.shardBurst(e.x, e.y, 0xff8a3c, 16);
+    S.shockwave(e.x, e.y, 0xff8a3c, 150);
     S.addTrauma(0.55);
     G.hitstop = Math.max(G.hitstop, 0.07);
     SND.bombSnd();
@@ -228,7 +228,7 @@ function sink(type, e){
     SND.catchJingle();
     toast(t('funnelCatch'));
     G.slowmo = 0.7;
-    S.shockwave(e.x, e.y, 0xe8b64c, 110);
+    S.shockwave(e.x, e.y, 0x59f2d8, 110);
     S.addTrauma(0.35);
   } else if (type === 'catch'){
     if (G.balls < MAX_BALLS) G.balls++;

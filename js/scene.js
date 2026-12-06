@@ -8,9 +8,9 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js';
 
 const THEMES = [
-  { bg: 0x07070a, dust: 0xe8b64c, rim: 0x8a6a30, molten: 0xe85d26 }, // ember brass
-  { bg: 0x060809, dust: 0xd9a05c, rim: 0x7a5a34, molten: 0xd96a2a }, // old copper
-  { bg: 0x070906, dust: 0xc8b45c, rim: 0x6a6a2e, molten: 0xe88a26 }, // oxidized
+  { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
+  { bg: 0x030710, dust: 0x6bb8ff, rim: 0x16283e, molten: 0x2a5ad0 }, // hadal blue
+  { bg: 0x080706, dust: 0x59f2d8, rim: 0x2e2a1c, molten: 0xe86a26 }, // hydrothermal vent
 ];
 
 export const FX = { shake: 1, flash: 1, particles: 1, shockwave: 1, bloom: 1, steam: 1, heatPulse: 1 };
@@ -40,19 +40,16 @@ function moltenTexture(){
   return new THREE.CanvasTexture(c);
 }
 
-function gearShape(teeth, rOut, rIn){
-  const s = new THREE.Shape();
-  const n = teeth * 2;
-  for (let i = 0; i <= n; i++){
-    const a = (i / n) * Math.PI * 2;
-    const r = i % 2 === 0 ? rOut : rIn;
-    const x = Math.cos(a) * r, y = Math.sin(a) * r;
-    if (i === 0) s.moveTo(x, y); else s.lineTo(x, y);
-  }
-  const hole = new THREE.Path();
-  hole.absarc(0, 0, rIn * 0.34, 0, Math.PI * 2, true);
-  s.holes.push(hole);
-  return s;
+function rayTexture(){
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 256;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, 'rgba(120,200,220,0.55)');
+  grad.addColorStop(1, 'rgba(120,200,220,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 256);
+  return new THREE.CanvasTexture(c);
 }
 
 export function createScene(canvas){
@@ -74,11 +71,11 @@ export function createScene(canvas){
   scene.background = new THREE.Color(theme.bg);
 
   const ambient = new THREE.AmbientLight(0xffffff, 0.35);
-  const key = new THREE.DirectionalLight(0xfff2d8, 1.6);
+  const key = new THREE.DirectionalLight(0xcfe8ff, 1.4);
   key.position.set(180, 300, 500);
-  const under = new THREE.PointLight(0xe85d26, 320, 900, 1.8); // molten bed light
+  const under = new THREE.PointLight(0x1a8ab0, 320, 900, 1.8); // abyss floor light
   under.position.set(BOARD_W / 2, BOARD_H + 60, 120);
-  const ballLight = new THREE.PointLight(0xffd88a, 0, 320, 1.6);
+  const ballLight = new THREE.PointLight(0x9af2e0, 0, 340, 1.6);
   scene.add(ambient, key, under, ballLight);
 
   // composer with bloom
@@ -105,7 +102,7 @@ export function createScene(canvas){
   const refitTimer = setInterval(() => { resize(); if (++refit >= 8) clearInterval(refitTimer); }, 250);
 
   const glowTex = glowTexture();
-  const brassMat = new THREE.MeshStandardMaterial({ color: 0xa87c3a, metalness: 0.95, roughness: 0.28, envMapIntensity: 1.2 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0x5a707a, metalness: 0.95, roughness: 0.3, envMapIntensity: 1.1 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x1a140e, metalness: 0.7, roughness: 0.5 });
 
   // frame
@@ -115,7 +112,7 @@ export function createScene(canvas){
     new THREE.Vector3(BOARD_W - 3, BOARD_H - 3, 0), new THREE.Vector3(3, BOARD_H - 3, 0),
     new THREE.Vector3(3, BOARD_H - 3, 0), new THREE.Vector3(3, 3, 0),
   ]);
-  const frame = new THREE.LineSegments(frameGeo, new THREE.LineBasicMaterial({ color: 0x8a6a30, transparent: true, opacity: 0.9 }));
+  const frame = new THREE.LineSegments(frameGeo, new THREE.LineBasicMaterial({ color: 0x2a5a64, transparent: true, opacity: 0.9 }));
   frame.position.z = -5;
   scene.add(frame);
 
@@ -125,23 +122,37 @@ export function createScene(canvas){
   molten.position.set(BOARD_W / 2, BOARD_H - 70, -40);
   scene.add(molten);
 
-  // parallax machinery: far + mid cog layers
+  // parallax deep-sea: godrays + rock spire silhouettes
   const bgLayers = [];
-  function addCog(x, y, r, z, op, spin){
-    const geo = new THREE.ExtrudeGeometry(gearShape(10, r, r * 0.82), { depth: 8, bevelEnabled: false });
-    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: theme.rim, transparent: true, opacity: op, depthWrite: false }));
-    m.position.set(x, y, z);
-    m.userData.spin = spin;
+  const rayTex = rayTexture();
+  function addRay(x, w, z, op, sway){
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, BOARD_H * 1.3),
+      new THREE.MeshBasicMaterial({ map: rayTex, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending }));
+    m.position.set(x, BOARD_H / 2 - 80, z);
+    m.rotation.z = 0.28;
+    m.userData.spin = 0;
+    m.userData.sway = sway;
     scene.add(m);
     bgLayers.push(m);
     return m;
   }
-  addCog(80, 160, 150, -420, 0.05, 0.04);
-  addCog(480, 320, 190, -420, 0.05, -0.03);
-  addCog(120, 720, 220, -420, 0.05, 0.025);
-  addCog(460, 820, 160, -260, 0.1, -0.05);
-  addCog(70, 420, 110, -260, 0.1, 0.06);
-  addCog(480, 620, 90, -260, 0.1, 0.07);
+  function addSpire(x, r, h, z, op){
+    const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7),
+      new THREE.MeshBasicMaterial({ color: theme.rim, transparent: true, opacity: op, depthWrite: false }));
+    m.position.set(x, BOARD_H - h / 2 + 40, z);
+    m.userData.spin = 0;
+    scene.add(m);
+    bgLayers.push(m);
+    return m;
+  }
+  addRay(120, 130, -420, 0.16, 1);
+  addRay(330, 200, -430, 0.11, -1);
+  addRay(480, 90, -410, 0.14, 1);
+  addSpire(60, 120, 380, -400, 0.5);
+  addSpire(470, 150, 470, -410, 0.45);
+  addSpire(280, 90, 300, -260, 0.6);
+  addSpire(-40, 130, 340, -250, 0.5);
+  addSpire(560, 110, 400, -260, 0.55);
 
   // drifting dust
   const DUST_N = 90;
@@ -157,12 +168,12 @@ export function createScene(canvas){
   const dust = new THREE.Points(dustGeo, dustMat);
   scene.add(dust);
 
-  // steam puffs rising from the bottom
-  const STEAM_N = 14;
+  // bubbles rising from the depths
+  const STEAM_N = 18;
   const steam = [];
   for (let i = 0; i < STEAM_N; i++){
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xc8b49a, transparent: true, opacity: 0, depthWrite: false }));
-    sp.userData = { life: Math.random() * 3, x: 40 + Math.random() * (BOARD_W - 80) };
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x9adfe8, transparent: true, opacity: 0, depthWrite: false }));
+    sp.userData = { life: Math.random() * 3, x: 40 + Math.random() * (BOARD_W - 80), sc: 3 + Math.random() * 5 };
     scene.add(sp);
     steam.push(sp);
   }
@@ -195,41 +206,44 @@ export function createScene(canvas){
   }
 
   function makeBumper(b){
-    let mesh;
-    if (b.type === 'cog'){
-      const geo = new THREE.ExtrudeGeometry(gearShape(9, 30, 23), { depth: 10, bevelEnabled: true, bevelSize: 1.5, bevelThickness: 1.5 });
-      mesh = new THREE.Mesh(geo, brassMat);
-    } else {
-      const grp = new THREE.Group();
-      for (let i = 0; i < 4; i++){
-        const blade = new THREE.Mesh(new THREE.CapsuleGeometry(7, 24, 4, 8), brassMat);
-        blade.position.set(Math.cos(i * Math.PI / 2) * 16, Math.sin(i * Math.PI / 2) * 16, 0);
-        blade.rotation.z = i * Math.PI / 2;
-        grp.add(blade);
-      }
-      const hub = new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 10, 16), darkMat);
-      hub.rotation.x = Math.PI / 2;
-      grp.add(hub);
-      mesh = grp;
-    }
-    mesh.position.set(b.x, b.y, 0);
-    mesh.rotation.z = b.phase || 0;
-    stageGroup.add(mesh);
-    bumperMeshes.push({ mesh, spin: b.type === 'cog' ? 0.6 : -1.2, boost: 0 });
+    // jellyfish: emissive bell + trailing tentacles
+    const col = b.type === 'cog' ? 0x59f2d8 : 0xb48aff;
+    const grp = new THREE.Group();
+    const bell = new THREE.Mesh(new THREE.SphereGeometry(26, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: col, metalness: 0, roughness: 0.4, emissive: col, emissiveIntensity: 0.7, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
+    const core = new THREE.Mesh(new THREE.SphereGeometry(10, 12, 10),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: col, emissiveIntensity: 1.6, transparent: true, opacity: 0.9 }));
+    core.position.y = -4;
+    grp.add(bell, core);
+    const tentGeo = new THREE.BufferGeometry();
+    const tentPos = new Float32Array(6 * 2 * 3);
+    tentGeo.setAttribute('position', new THREE.BufferAttribute(tentPos, 3));
+    const tent = new THREE.LineSegments(tentGeo, new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.5 }));
+    tent.frustumCulled = false;
+    grp.add(tent);
+    grp.position.set(b.x, b.y, 0);
+    stageGroup.add(grp);
+    bumperMeshes.push({ mesh: grp, bell, core, tentGeo, spin: 0, boost: 0, phase: b.phase || 0 });
   }
 
   function makeFunnel(f){
+    // giant clam: two ridged shells, glowing mantle inside
     const grp = new THREE.Group();
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(f.r, 30, 24, 1, true),
-      new THREE.MeshStandardMaterial({ color: 0xa87c3a, metalness: 0.95, roughness: 0.3, side: THREE.DoubleSide, envMapIntensity: 1.1 }));
-    cone.rotation.z = Math.PI;
-    cone.position.y = 12;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(f.r, 2.8, 10, 32), brassMat);
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xe8b64c, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }));
-    glow.scale.set(110, 110, 1);
+    const shellMat = new THREE.MeshStandardMaterial({ color: 0x3a4a55, metalness: 0.3, roughness: 0.6, envMapIntensity: 0.6 });
+    const lower = new THREE.Mesh(new THREE.SphereGeometry(f.r, 18, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), shellMat);
+    lower.scale.y = 0.55;
+    const upper = new THREE.Mesh(new THREE.SphereGeometry(f.r, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), shellMat.clone());
+    upper.scale.y = 0.55;
+    upper.position.y = -2;
+    const mantle = new THREE.Mesh(new THREE.CircleGeometry(f.r - 4, 20),
+      new THREE.MeshStandardMaterial({ color: 0x59f2d8, emissive: 0x59f2d8, emissiveIntensity: 1.2 }));
+    mantle.position.y = 4;
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x59f2d8, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
+    glow.scale.set(120, 120, 1);
     glow.position.z = -2;
-    grp.add(cone, ring, glow);
+    grp.add(lower, upper, mantle, glow);
     grp.position.set(f.x, f.y, 0);
+    grp.userData.upper = upper;
     stageGroup.add(grp);
     funnelMesh = grp;
     funnelGlow = glow;
@@ -285,7 +299,7 @@ export function createScene(canvas){
   tube.position.y = -16;
   const collar = new THREE.Mesh(new THREE.TorusGeometry(11, 3, 10, 20), brassMat);
   collar.position.y = 6;
-  const muzzle = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffd88a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const muzzle = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x9af2e0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
   muzzle.scale.set(70, 70, 1);
   launcher.add(tube, collar, muzzle);
   launcher.position.set(BOARD_W / 2, 40, 2);
@@ -301,7 +315,7 @@ export function createScene(canvas){
     new THREE.MeshPhysicalMaterial({ color: 0xf8ecd8, metalness: 0.1, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.1, envMapIntensity: 1.5 }));
   ball.visible = false;
   scene.add(ball);
-  const ballGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffd88a, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const ballGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x9af2e0, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
   ballGlow.scale.set(34, 34, 1);
   ballGlow.visible = false;
   scene.add(ballGlow);
@@ -309,7 +323,7 @@ export function createScene(canvas){
   const trailPos = new Float32Array(TRAIL_N * 3);
   const trailGeo = new THREE.BufferGeometry();
   trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3));
-  const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: 0xffc86b, transparent: true, opacity: 0.5 }));
+  const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: 0x8af2e0, transparent: true, opacity: 0.5 }));
   trail.visible = false;
   trail.frustumCulled = false;
   scene.add(trail);
@@ -338,7 +352,7 @@ export function createScene(canvas){
   const aimGeo = new THREE.BufferGeometry();
   const AIM_PTS = 24;
   aimGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(AIM_PTS * 3), 3));
-  const aimLine = new THREE.Line(aimGeo, new THREE.LineDashedMaterial({ color: 0xe8b64c, dashSize: 7, gapSize: 6, transparent: true, opacity: 0.9 }));
+  const aimLine = new THREE.Line(aimGeo, new THREE.LineDashedMaterial({ color: 0x59f2d8, dashSize: 7, gapSize: 6, transparent: true, opacity: 0.9 }));
   aimLine.visible = false;
   aimLine.frustumCulled = false;
   scene.add(aimLine);
@@ -478,11 +492,22 @@ export function createScene(canvas){
     }
     for (const b of bumperMeshes){
       b.boost = Math.max(0, b.boost - dt * 20);
-      b.mesh.rotation.z += (b.spin + b.boost) * dt * (b.spin > 0 ? 1 : -1);
+      const pulse = 1 + Math.sin(t * 2.2 + b.phase) * 0.06 + b.boost * 0.05;
+      b.bell.scale.set(pulse, 1 / pulse, 1);
+      b.core.material.emissiveIntensity = 1.3 + Math.sin(t * 3 + b.phase) * 0.4 + b.boost * 0.4;
+      const tp = b.tentGeo.attributes.position.array;
+      for (let k = 0; k < 6; k++){
+        const a = (k / 6) * Math.PI * 2;
+        const sx = Math.cos(a) * 14, sw = Math.sin(t * 2.6 + k * 1.7) * 6;
+        tp[k * 6] = sx; tp[k * 6 + 1] = 0; tp[k * 6 + 2] = 0;
+        tp[k * 6 + 3] = sx + sw; tp[k * 6 + 4] = 30 + Math.sin(t * 1.8 + k) * 5; tp[k * 6 + 5] = 0;
+      }
+      b.tentGeo.attributes.position.needsUpdate = true;
     }
     if (funnelMesh){
-      funnelMesh.rotation.z = Math.sin(t * 0.8) * 0.04;
-      if (funnelGlow) funnelGlow.material.opacity = 0.25 + Math.sin(t * 3) * 0.12;
+      const up = funnelMesh.userData.upper;
+      if (up) up.rotation.z = Math.sin(t * 1.4) * 0.12 - 0.1; // breathing shell
+      if (funnelGlow) funnelGlow.material.opacity = 0.3 + Math.sin(t * 2.4) * 0.12;
     }
     // muzzle flash decay (1-2 frames)
     if (muzzleT > 0){
@@ -496,17 +521,19 @@ export function createScene(canvas){
       if (dp[i * 3 + 1] < 0) dp[i * 3 + 1] = BOARD_H;
     }
     dustGeo.attributes.position.needsUpdate = true;
-    for (const c of bgLayers) c.rotation.z += c.userData.spin * dt;
-    // steam
+    for (const c of bgLayers){
+      if (c.userData.sway) c.rotation.z = 0.28 + Math.sin(t * 0.3 * c.userData.sway) * 0.06;
+      else if (c.userData.spin) c.rotation.z += c.userData.spin * dt;
+    }
+    // bubbles
     if (FX.steam){
       for (const sp of steam){
         sp.userData.life += dt;
-        const L = sp.userData.life % 3;
-        const k = L / 3;
-        sp.position.set(sp.userData.x + Math.sin(t + sp.userData.x) * 12, BOARD_H - 20 - k * 260, -30);
-        sp.material.opacity = Math.sin(k * Math.PI) * 0.05;
-        const s = 40 + k * 90;
-        sp.scale.set(s, s, 1);
+        const L = sp.userData.life % 3.2;
+        const k = L / 3.2;
+        sp.position.set(sp.userData.x + Math.sin(t * 1.2 + sp.userData.x) * 10, BOARD_H - 10 - k * (BOARD_H - 40), -20);
+        sp.material.opacity = Math.sin(k * Math.PI) * 0.35;
+        sp.scale.set(sp.userData.sc, sp.userData.sc, 1);
       }
     }
     // heat pulse on molten glow + under light

@@ -8,12 +8,12 @@ const PEG_R = 14, MIN_GAP = 40;
 
 export const KINDS = ['bronze', 'crit', 'mult', 'bomb', 'wind', 'prism'];
 export const PEG_STYLE = {
-  bronze: { score: 100, color: 0xc08a3e },
-  crit:   { score: 200, color: 0xffd66b },
-  mult:   { score: 150, color: 0xff5544 },
-  bomb:   { score: 150, color: 0xb46bff },
-  wind:   { score: 150, color: 0x3fd9c0 },
-  prism:  { score: 120, color: 0xf2ead8 },
+  bronze: { score: 100, color: 0x59f2d8 }, // bioluminescent anemone
+  crit:   { score: 200, color: 0xffd66b }, // anglerfish lure
+  mult:   { score: 150, color: 0xff5544 }, // red plankton bloom
+  bomb:   { score: 150, color: 0xff8a3c }, // hydrothermal vent
+  wind:   { score: 150, color: 0x6bb8ff }, // deep current
+  prism:  { score: 120, color: 0xf2ead8 }, // pearl shard
 };
 const ARCHETYPES = ['ring', 'funnel', 'twin', 'wave', 'scatter', 'fortress'];
 
