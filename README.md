@@ -2,7 +2,7 @@
 
 빛이 닿지 않는 바다 밑에서 구슬 하나를 쏘아 올려 페그를 밝히는 3D 핀볼입니다. 단계마다 시드로 생성된 배치가 나오고, 3단계마다 심해어 보스가, 깊이가 쌓일수록 더 어두운 해역이 열립니다. 업그레이드와 유물을 골라 구슬을 키우고, 심연으로 얼마나 내려갈 수 있는지 겨룹니다.
 
-**바로 플레이: https://sigco3111.github.io/clockwork-pinball/**
+**바로 플레이: https://sigco3111.github.io/deepdive-pinball/**
 
 | 딥다이브 오디세이 | 프리 다이브 |
 |---|---|
@@ -42,8 +42,8 @@
 빌드 과정이 없는 정적 사이트입니다. ES 모듈을 쓰므로 파일을 직접 열지 말고 로컬 서버로 여세요.
 
 ```
-git clone https://github.com/sigco3111/clockwork-pinball.git
-cd clockwork-pinball
+git clone https://github.com/sigco3111/deepdive-pinball.git
+cd deepdive-pinball
 python3 -m http.server 8000
 # http://localhost:8000
 ```
