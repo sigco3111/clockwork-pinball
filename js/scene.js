@@ -66,7 +66,11 @@ export function createScene(canvas){
     camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resize);
+  window.addEventListener('load', resize);
   resize();
+  // first frames: layout may settle after fonts/CSS; re-fit a few times
+  let refit = 0;
+  const refitTimer = setInterval(() => { resize(); if (++refit >= 8) clearInterval(refitTimer); }, 250);
 
   const glowTex = glowTexture();
   const brassMat = new THREE.MeshStandardMaterial({ color: 0x9a7434, metalness: 0.85, roughness: 0.35, emissive: 0x241a08, emissiveIntensity: 0.6 });
