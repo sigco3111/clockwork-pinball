@@ -8,13 +8,13 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=36';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=37';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
   { bg: 0x030710, dust: 0x6bb8ff, rim: 0x16283e, molten: 0x2a5ad0 }, // hadal blue
   { bg: 0x080706, dust: 0x59f2d8, rim: 0x2e2a1c, molten: 0xe86a26 }, // hydrothermal vent
-  { bg: 0x0b3a4a, dust: 0xcffaff, rim: 0x2c7a86, molten: 0x44d0d8 }, // shallows
+  { bg: 0x4a8fa0, dust: 0xcffaff, rim: 0x2c7a86, molten: 0x44d0d8 }, // shallows
   { bg: 0x0d0f12, dust: 0xd8c8a0, rim: 0x4a4230, molten: 0x9a8648 }, // shipwreck field
 ];
 
@@ -584,7 +584,7 @@ export function createScene(canvas){
     glow.position.set(v.x, BOARD_H - 40, 4);
     const puffs = [];
     for (let i = 0; i < 9; i++){
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffa050, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffc888, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
       sp.userData.ph = i / 9;
       g.add(sp);
       puffs.push(sp);
@@ -995,12 +995,12 @@ export function createScene(canvas){
       for (const sp of v.puffs){
         const k = (t * 0.55 + sp.userData.ph) % 1;
         sp.position.set(v.x + Math.sin(t * 2 + sp.userData.ph * 9) * 8, BOARD_H - 30 - k * (BOARD_H - v.y0 + 60), 3);
-        const s = 60 + k * 70;
+        const s = 90 + k * 90;
         sp.scale.set(s, s, 1);
-        sp.material.opacity = Math.sin(k * Math.PI) * 0.55;
+        sp.material.opacity = Math.sin(k * Math.PI) * 1.0;
       }
     }
-    for (const v of ventFx){ v.col.material.opacity = 0.26 + Math.sin(t * 3 + v.col.position.x) * 0.08; v.glow.material.opacity = 0.7 + Math.sin(t * 5) * 0.2; }
+    for (const v of ventFx){ v.col.material.opacity = 0.55 + Math.sin(t * 3 + v.col.position.x) * 0.12; v.glow.material.opacity = 0.7 + Math.sin(t * 5) * 0.2; }
     // boss animation
     if (bossMesh){
       const bm = bossMesh;
