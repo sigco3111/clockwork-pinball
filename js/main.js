@@ -1,11 +1,11 @@
 // main.js — Clockwork Pinball game orchestration.
-import { generateStage, PEG_STYLE, BOARD_W, BOARD_H, bossAt } from './gen.js?v=44';
-import { makeBall, stepBall, simulateShot } from './physics.js?v=44';
-import { createScene } from './scene.js?v=44';
-import * as SND from './audio.js?v=44';
-import { hash32 } from './rng.js?v=44';
-import { t, getLang, toggleLang } from './i18n.js?v=44';
-import * as U from './upgrades.js?v=44';
+import { generateStage, PEG_STYLE, BOARD_W, BOARD_H, bossAt } from './gen.js?v=45';
+import { makeBall, stepBall, simulateShot } from './physics.js?v=45';
+import { createScene } from './scene.js?v=45';
+import * as SND from './audio.js?v=45';
+import { hash32 } from './rng.js?v=45';
+import { t, getLang, toggleLang } from './i18n.js?v=45';
+import * as U from './upgrades.js?v=45';
 
 const qs = new URLSearchParams(location.search);
 const AUTOPLAY = qs.get('autoplay') === '1';
@@ -62,6 +62,7 @@ const G = {
   live: [],           // live balls in flight (split upgrade adds more)
   upg: emptyUpg(),
   relics: [],
+  pressure: 0, revived: false, rerolls: 0,
   wells: [], zone: { x: 270, w: 0 }, zoneUsed: 0, wallBonus: 0, wallCool: 0,
   pegCount: 0,
   lastDeath: 'drain',
@@ -104,7 +105,7 @@ function hud(){
   ui.stage.textContent = G.stageNum;
   ui.score.textContent = fmt(G.score);
   ui.best.textContent = 'BEST ' + fmt(G.best);
-  ui.seed.textContent = 'SEED · ' + G.seed + ' · ' + t(G.mode === 'camp' ? 'modeCamp' : 'modeFree');
+  ui.seed.textContent = 'SEED · ' + G.seed + ' · ' + t(G.mode === 'camp' ? 'modeCamp' : 'modeFree') + (G.pressure > 0 ? ' · ' + t('pressure') + ' ' + G.pressure : '');
   ui.balls.innerHTML = '';
   for (let i = 0; i < G.balls; i++){
     const d = document.createElement('i');
@@ -141,6 +142,14 @@ function newStage(n){
   G.stageNum = n;
   G.stageData = generateStage(G.seed, n);
   G.wells = []; G.zoneUsed = 0;
+  if (G.pressure > 0){
+    const hb = U.pressureHpBonus(G.pressure);
+    G.stageData.pegs.forEach((p, i) => {
+      if (p.kind === 'weak') return;
+      if ((p.hp || 1) > 1) p.hp += hb;
+      else if (U.pressureHardPeg(G.pressure, i)) p.hp = 2;
+    });
+  }
   if (G.stageData.funnel && permLv('funnel')) G.stageData.funnel.r *= 1 + 0.05 * permLv('funnel');
   S.setStage(G.stageData);
   S.setDepth(Math.min(1, (G.stageNum - 1) / 9));
@@ -166,6 +175,7 @@ function startGame(seed){
     G.rerolls = camp.tree.vision;
   }
   G.revived = false; if (!isCamp) G.rerolls = 0;
+  G.pressure = isCamp ? U.pressureOf(camp.bestStage) : 0;
   S.setWhaleDur(whaleDur());
   renderRelics();
   G.pegCount = 0;
@@ -304,7 +314,7 @@ function buildDraft(){
 
 function stageClear(){
   G.state = 'clear';
-  const pearlGain = G.mode === 'camp' ? U.pearlGain(G.stageNum, !!G.stageData.boss, camp.tree.mine) : 0;
+  const pearlGain = G.mode === 'camp' ? Math.round(U.pearlGain(G.stageNum, !!G.stageData.boss, camp.tree.mine) * U.pressurePearls(G.pressure || 0)) : 0;
   if (pearlGain){ camp.pearls += pearlGain; camp.bestStage = Math.max(camp.bestStage, G.stageNum); saveCamp(); }
   SND.clearFanfare();
   buildDraft();
@@ -729,7 +739,7 @@ function frameBody(now){
     // boss drift runs during aim + flight so it feels alive
     const bs = G.stageData && G.stageData.boss;
     if (bs && bs.alive && (G.state === 'aim' || G.state === 'fly')){
-      bs.t += dt;
+      bs.t += dt * U.pressureBossSpeed(G.pressure || 0);
       const bp = bossAt(bs);
       bs.x = bp.x; bs.y = bp.y;
       S.setBoss(bs);
@@ -789,6 +799,7 @@ function renderTitle(){
   const owned = UPG_IDS.filter(id => camp.upg[id] > 0).map(id => t('upg_' + id) + ' Lv' + camp.upg[id])
     .concat(camp.relics.map(id => t('rel_' + id)));
   let html = '<div class="camp-row"><span>' + t('campSeed') + '</span><b>' + campSeed() + '</b></div>' +
+    '<div class="camp-row"><span>' + t('campPressure') + '</span><b>' + U.pressureOf(camp.bestStage) + ' / ' + U.PRESSURE_MAX + (U.pressureOf(camp.bestStage) < U.PRESSURE_MAX ? '  (' + t('pressureNext') + ' ' + ((U.pressureOf(camp.bestStage) + 1) * 4) + ')' : '') + '</b></div>' +
     '<div class="camp-row"><span>' + t('campRuns') + ' / ' + t('campBest') + '</span><b>' + camp.runs + ' / ' + camp.bestStage + '</b></div>' +
     '<div class="camp-row"><span>' + t('campOwned') + '</span><b>' + (owned.length ? owned.join(' · ') : t('noneYet')) + '</b></div>' +
     '<div class="camp-row"><span>' + t('pearls') + '</span><b>' + camp.pearls + '</b></div><div class="tree-grid">';

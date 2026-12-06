@@ -75,3 +75,12 @@ export function permStat(id, n, ko){
   }
   return '';
 }
+
+// ---- pressure (수압): campaign difficulty that rises with the best stage reached ----
+export const PRESSURE_MAX = 8;
+export const pressureOf = (bestStage) => Math.min(PRESSURE_MAX, Math.floor((bestStage | 0) / 4));
+export const pressureHpBonus = (p) => Math.floor(p / 3);
+export const pressureBossSpeed = (p) => 1 + 0.06 * p;
+export const pressurePearls = (p) => 1 + 0.08 * p;
+// from P4, some plain pegs become 2-hit: (P-3) x 8% of them, picked by a stable per-peg hash
+export const pressureHardPeg = (p, i) => p >= 4 && ((i * 2654435761) >>> 0) % 100 < (p - 3) * 8;
