@@ -8,7 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=15';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=16';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
@@ -114,7 +114,7 @@ export function createScene(canvas){
         x += vec3(-0.012, 0.018, 0.030) * (1.0 - lum);
         x += vec3(0.030, 0.012, -0.010) * lum * lum;
         float d = distance(vUv, vec2(0.5, 0.5));
-        x *= 1.0 - smoothstep(0.42, 0.88, d) * 0.35;
+        x *= 1.0 - smoothstep(0.44, 0.9, d) * 0.28;
         gl_FragColor = vec4(x, c.a);
       }`,
   });
@@ -222,11 +222,11 @@ export function createScene(canvas){
       fishSchool.push(obj);
     });
   }
-  addFish('assets/models/whale.obj', 190, 430, -170, 13, 0x14333d, 0.9);
-  addFish('assets/models/fish1.obj', 60, 520, -130, 30, 0x16404c, 0.85);
-  addFish('assets/models/fish2.obj', 55, 340, -150, 34, 0x16404c, 0.85);
-  addFish('assets/models/fish3.obj', 65, 250, -110, 26, 0x123540, 0.8);
-  addFish('assets/models/shark.obj', 220, 640, -290, 11, 0x0b1f27, 0.92);
+  addFish('assets/models/whale.obj', 190, 430, -170, 13, 0x1d4a58, 0.95);
+  addFish('assets/models/fish1.obj', 60, 520, -130, 30, 0x205664, 0.92);
+  addFish('assets/models/fish2.obj', 55, 340, -150, 34, 0x205664, 0.92);
+  addFish('assets/models/fish3.obj', 65, 250, -110, 26, 0x1c4c5a, 0.9);
+  addFish('assets/models/shark.obj', 220, 640, -290, 11, 0x14323d, 0.95);
 
   // drifting dust
   const DUST_N = 90;
@@ -506,8 +506,9 @@ export function createScene(canvas){
     if (trailPts.length > TRAIL_N) trailPts.pop();
     for (let i = 0; i < TRAIL_N; i++){
       const p = trailPts[Math.min(i, trailPts.length - 1)] || [x, y];
-      const q = trailPts[Math.min(i + 1, trailPts.length - 1)] || p;
-      let dx = p[0] - q[0], dy = p[1] - q[1];
+      const pPrev = trailPts[Math.max(0, i - 1)] || p;
+      const pNext = trailPts[Math.min(i + 1, trailPts.length - 1)] || p;
+      let dx = pPrev[0] - pNext[0], dy = pPrev[1] - pNext[1];
       const dl = Math.hypot(dx, dy) || 1;
       dx /= dl; dy /= dl;
       const w = (1 - i / TRAIL_N) * 4.2 + 0.4;
