@@ -1,10 +1,10 @@
 // main.js — Clockwork Pinball game orchestration.
-import { generateStage, PEG_STYLE, BOARD_W, BOARD_H, bossAt } from './gen.js?v=37';
-import { makeBall, stepBall, simulateShot } from './physics.js?v=37';
-import { createScene } from './scene.js?v=37';
-import * as SND from './audio.js?v=37';
-import { hash32 } from './rng.js?v=37';
-import { t, getLang, toggleLang } from './i18n.js?v=37';
+import { generateStage, PEG_STYLE, BOARD_W, BOARD_H, bossAt } from './gen.js?v=38';
+import { makeBall, stepBall, simulateShot } from './physics.js?v=38';
+import { createScene } from './scene.js?v=38';
+import * as SND from './audio.js?v=38';
+import { hash32 } from './rng.js?v=38';
+import { t, getLang, toggleLang } from './i18n.js?v=38';
 
 const qs = new URLSearchParams(location.search);
 const AUTOPLAY = qs.get('autoplay') === '1';

@@ -8,7 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=37';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=38';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
@@ -320,7 +320,7 @@ export function createScene(canvas){
   scene.add(motes);
 
   // ---- bubble burst pool (기포) ----
-  const BUB_N = 90;
+  const BUB_N = 160;
   const bubPos = new Float32Array(BUB_N * 3);
   const bubVel = new Float32Array(BUB_N * 3);
   const bubLife = new Float32Array(BUB_N);
@@ -332,14 +332,14 @@ export function createScene(canvas){
   bubbles.frustumCulled = false;
   scene.add(bubbles);
   let bubHead = 0;
-  function bubbleBurst(x, y, n = 8){
+  function bubbleBurst(x, y, n = 8, up = 1){
     for (let k = 0; k < n; k++){
       const i = bubHead = (bubHead + 1) % BUB_N;
       bubPos[i * 3] = x + (Math.random() - 0.5) * 26;
       bubPos[i * 3 + 1] = y + (Math.random() - 0.5) * 14;
       bubPos[i * 3 + 2] = 6;
       bubVel[i * 3] = (Math.random() - 0.5) * 60;
-      bubVel[i * 3 + 1] = -(70 + Math.random() * 120); // rise (y-down)
+      bubVel[i * 3 + 1] = -(70 + Math.random() * 120) * up; // rise (y-down)
       bubVel[i * 3 + 2] = 0;
       bubLife[i] = 0.9 + Math.random() * 0.8;
     }
@@ -572,6 +572,7 @@ export function createScene(canvas){
   }
 
   let ventFx = [];
+  let ventAcc = 0;
   function makeVent(v){
     const g = new THREE.Group();
     const col = new THREE.Mesh(new THREE.PlaneGeometry(v.w * 2, BOARD_H - v.y0),
@@ -991,6 +992,8 @@ export function createScene(canvas){
       if (up) up.rotation.z = Math.sin(t * 1.4) * 0.12 - 0.1; // breathing shell
       if (funnelGlow) funnelGlow.material.opacity = 0.3 + Math.sin(t * 2.4) * 0.12;
     }
+    ventAcc += dt;
+    if (ventAcc > 0.06){ ventAcc = 0; for (const v of ventFx) bubbleBurst(v.x, BOARD_H - 18, 1, 2.6); }
     for (const v of ventFx){
       for (const sp of v.puffs){
         const k = (t * 0.55 + sp.userData.ph) % 1;
