@@ -5,7 +5,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=4';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=5';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
@@ -587,6 +587,8 @@ export function createScene(canvas){
   function debug(){
     return {
       cam: { left: camera.left, right: camera.right, top: camera.top, bottom: camera.bottom, px: camera.position.x, py: camera.position.y },
+      proj: Array.from(camera.projectionMatrix.elements).map(v => Math.round(v * 1000) / 1000),
+      viewport: (() => { const v = new THREE.Vector2(); renderer.getSize(v); return { w: v.x, h: v.y }; })(),
       canvas: { cw: canvas.clientWidth, ch: canvas.clientHeight, bw: canvas.width, bh: canvas.height },
       dpr: window.devicePixelRatio, pr: renderer.getPixelRatio(),
     };
