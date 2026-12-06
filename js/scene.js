@@ -8,7 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=18';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=19';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
@@ -375,6 +375,7 @@ export function createScene(canvas){
     }
     grp.position.set(b.x, b.y, 0);
     stageGroup.add(grp);
+    (window.__jellies = window.__jellies || []).push({ grp, bell, core, coreGlow, tent: grp.children.slice(3) });
     bumperMeshes.push({ mesh: grp, bell, bellMat, core, coreGlow, tentMats, spin: 0, boost: 0, phase: b.phase || 0 });
   }
 
