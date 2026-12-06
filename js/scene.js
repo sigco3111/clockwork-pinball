@@ -8,7 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=32';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=33';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
@@ -581,9 +581,16 @@ export function createScene(canvas){
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xff7a30, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
     glow.scale.set(110, 110, 1);
     glow.position.set(v.x, BOARD_H - 40, 4);
+    const puffs = [];
+    for (let i = 0; i < 9; i++){
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffa050, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+      sp.userData.ph = i / 9;
+      g.add(sp);
+      puffs.push(sp);
+    }
     g.add(col, vent, glow);
     stageGroup.add(g);
-    ventFx.push({ col, glow });
+    ventFx.push({ col, glow, puffs, x: v.x, y0: v.y0 });
   }
   function makeRock(rk){
     const g = new THREE.Group();
@@ -598,6 +605,26 @@ export function createScene(canvas){
     stageGroup.add(g);
   }
 
+  function makeWreck(){
+    const g = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({ color: 0x3a3428, roughness: 0.9, emissive: 0x15110a, emissiveIntensity: 0.8, flatShading: true });
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(250, 60, 30), mat);
+    const bow = new THREE.Mesh(new THREE.ConeGeometry(30, 70, 4), mat);
+    bow.rotation.z = -Math.PI / 2; bow.position.set(160, 0, 0);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(3, 4, 150, 6), mat);
+    mast.position.set(-30, -100, 0); mast.rotation.z = 0.15;
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(80, 4, 4), mat);
+    beam.position.set(-20, -140, 0); beam.rotation.z = 0.15;
+    g.add(hull, bow, mast, beam);
+    for (let i = 0; i < 5; i++){
+      const w = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffd088, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+      w.scale.set(18, 18, 1); w.position.set(-90 + i * 45, -4, 18); g.add(w);
+    }
+    g.position.set(120, 840, -50);
+    g.rotation.z = -0.28;
+    stageGroup.add(g);
+  }
+
   function setStage(data){
     clearStage();
     data.pegs.forEach(makePeg);
@@ -606,6 +633,7 @@ export function createScene(canvas){
     if (data.boss) makeBoss(data.boss);
     (data.vents || []).forEach(makeVent);
     (data.rocks || []).forEach(makeRock);
+    if (data.biome === 'wreck') makeWreck();
     setTheme(data.theme);
   }
 
@@ -961,6 +989,15 @@ export function createScene(canvas){
       const up = funnelMesh.userData.upper;
       if (up) up.rotation.z = Math.sin(t * 1.4) * 0.12 - 0.1; // breathing shell
       if (funnelGlow) funnelGlow.material.opacity = 0.3 + Math.sin(t * 2.4) * 0.12;
+    }
+    for (const v of ventFx){
+      for (const sp of v.puffs){
+        const k = (t * 0.55 + sp.userData.ph) % 1;
+        sp.position.set(v.x + Math.sin(t * 2 + sp.userData.ph * 9) * 8, BOARD_H - 30 - k * (BOARD_H - v.y0 + 60), 3);
+        const s = 60 + k * 70;
+        sp.scale.set(s, s, 1);
+        sp.material.opacity = Math.sin(k * Math.PI) * 0.55;
+      }
     }
     for (const v of ventFx){ v.col.material.opacity = 0.26 + Math.sin(t * 3 + v.col.position.x) * 0.08; v.glow.material.opacity = 0.7 + Math.sin(t * 5) * 0.2; }
     // boss animation
