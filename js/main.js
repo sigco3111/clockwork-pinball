@@ -1,9 +1,9 @@
 // main.js — Clockwork Pinball game orchestration.
-import { generateStage, PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=22';
-import { makeBall, stepBall, simulateShot } from './physics.js?v=22';
-import { createScene } from './scene.js?v=22';
-import * as SND from './audio.js?v=22';
-import { t, getLang, toggleLang } from './i18n.js?v=22';
+import { generateStage, PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=23';
+import { makeBall, stepBall, simulateShot } from './physics.js?v=23';
+import { createScene } from './scene.js?v=23';
+import * as SND from './audio.js?v=23';
+import { t, getLang, toggleLang } from './i18n.js?v=23';
 
 const qs = new URLSearchParams(location.search);
 const AUTOPLAY = qs.get('autoplay') === '1';
@@ -127,7 +127,8 @@ function launch(){
   G.balls--;
   G.combo = 0; G.mult = 1; G.crit = false; G.shotScore = 0; G.flyTime = 0;
   const speed = 1000;
-  G.ball = makeBall(LAUNCH_X, LAUNCH_Y, Math.cos(G.aimAngle) * speed, Math.sin(G.aimAngle) * speed);
+  G.pegCount = 0;
+  G.live = [makeBall(LAUNCH_X, LAUNCH_Y, Math.cos(G.aimAngle) * speed, Math.sin(G.aimAngle) * speed)];
   G.state = 'fly';
   S.setAim(0, 0, null);
   S.muzzleFlash();
