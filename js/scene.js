@@ -7,7 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=12';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=13';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
@@ -202,7 +202,7 @@ export function createScene(canvas){
       fishSchool.push(obj);
     });
   }
-  addFish('assets/models/manta.obj', 150, 430, -170, 16, 0x14333d, 0.9);
+  addFish('assets/models/whale.obj', 190, 430, -170, 13, 0x14333d, 0.9);
   addFish('assets/models/fish1.obj', 60, 520, -130, 30, 0x16404c, 0.85);
   addFish('assets/models/fish2.obj', 55, 340, -150, 34, 0x16404c, 0.85);
   addFish('assets/models/fish3.obj', 65, 250, -110, 26, 0x123540, 0.8);
