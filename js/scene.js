@@ -7,7 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=13';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=14';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
@@ -259,25 +259,103 @@ export function createScene(canvas){
     pegMeshes.set(p.id, { group: g, gem, glow, state: 'idle', fade: 0, color: col, pulse: Math.random() * Math.PI * 2 });
   }
 
+  // jellyfish: custom shader bell (fresnel rim + emissive veins + ruffle) + ribbon tentacles
+  const BELL_VERT = `
+    uniform float uTime; uniform float uPulse;
+    varying vec3 vN; varying vec3 vV; varying vec2 vUv; varying float vAng;
+    void main(){
+      vUv = uv;
+      vec3 p = position;
+      float ang = atan(p.z, p.x);
+      vAng = ang;
+      float rim = smoothstep(0.45, 0.95, uv.y);
+      float ruffle = sin(ang * 9.0 + uTime * 2.3) * 0.6 + sin(ang * 4.0 - uTime * 1.6) * 0.4;
+      p += normal * ruffle * rim * 2.6;
+      float breathe = 1.0 + 0.06 * sin(uTime * 1.5);
+      p.y *= (1.0 - 0.20 * uPulse) * breathe;
+      p.x *= 1.0 + 0.16 * uPulse;
+      p.z *= 1.0 + 0.16 * uPulse;
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      vN = normalMatrix * normal;
+      vV = -mv.xyz;
+      gl_Position = projectionMatrix * mv;
+    }`;
+  const BELL_FRAG = `
+    uniform vec3 uColor; uniform float uTime; uniform float uBoost;
+    varying vec3 vN; varying vec3 vV; varying vec2 vUv; varying float vAng;
+    void main(){
+      vec3 N = normalize(vN);
+      vec3 V = normalize(vV);
+      float fres = pow(1.0 - abs(dot(N, V)), 2.4);
+      float veins = smoothstep(0.78, 0.98, sin(vAng * 8.0 + sin(vUv.y * 7.0 + uTime * 0.8)) * 0.5 + 0.5);
+      veins *= smoothstep(0.05, 0.5, vUv.y) * max(0.0, 1.2 - vUv.y);
+      float glow = 0.16 + fres * 1.15 + veins * 0.55 + uBoost * 1.1;
+      float a = clamp(0.08 + fres * 0.6 + veins * 0.28 + uBoost * 0.35, 0.0, 0.95);
+      gl_FragColor = vec4(uColor * glow, a);
+    }`;
+  const TENT_VERT = `
+    uniform float uTime; uniform float uPhase; uniform float uLen;
+    varying float vK; varying vec2 vUv;
+    void main(){
+      vUv = uv;
+      vec3 p = position;
+      float k = clamp(p.y / uLen, 0.0, 1.0);
+      p.x += sin(uTime * 1.9 + uPhase + k * 4.5) * (2.0 + k * k * 10.0);
+      p.z += cos(uTime * 1.4 + uPhase * 1.3 + k * 3.5) * (1.0 + k * k * 7.0);
+      p.y -= k * k * 2.0;
+      vK = k;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+    }`;
+  const TENT_FRAG = `
+    uniform vec3 uColor; uniform float uBoost;
+    varying float vK; varying vec2 vUv;
+    void main(){
+      float edge = 1.0 - abs(vUv.x - 0.5) * 2.0;
+      float a = edge * (1.0 - vK) * (0.55 + uBoost * 0.4);
+      vec3 c = uColor * (0.7 + (1.0 - vK) * 0.6 + uBoost * 0.8);
+      gl_FragColor = vec4(c, a * 0.75);
+    }`;
+
   function makeBumper(b){
-    // jellyfish: emissive bell + trailing tentacles
     const col = b.type === 'cog' ? 0x59f2d8 : 0xb48aff;
     const grp = new THREE.Group();
-    const bell = new THREE.Mesh(new THREE.SphereGeometry(26, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: col, metalness: 0, roughness: 0.4, emissive: col, emissiveIntensity: 0.7, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
-    const core = new THREE.Mesh(new THREE.SphereGeometry(10, 12, 10),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: col, emissiveIntensity: 1.6, transparent: true, opacity: 0.9 }));
-    core.position.y = -4;
-    grp.add(bell, core);
-    const tentGeo = new THREE.BufferGeometry();
-    const tentPos = new Float32Array(6 * 2 * 3);
-    tentGeo.setAttribute('position', new THREE.BufferAttribute(tentPos, 3));
-    const tent = new THREE.LineSegments(tentGeo, new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.5 }));
-    tent.frustumCulled = false;
-    grp.add(tent);
+    const R = 26;
+    const bellMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uPulse: { value: 0 }, uBoost: { value: 0 }, uColor: { value: new THREE.Color(col) } },
+      vertexShader: BELL_VERT, fragmentShader: BELL_FRAG,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    });
+    const bell = new THREE.Mesh(new THREE.SphereGeometry(R, 48, 28, 0, Math.PI * 2, 0, Math.PI * 0.62), bellMat);
+    bell.frustumCulled = false;
+    grp.add(bell);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(9, 16, 12),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8 }));
+    core.position.y = 6;
+    const coreGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
+    coreGlow.scale.set(64, 64, 1);
+    grp.add(core, coreGlow);
+    const tentMats = [];
+    const N = 14;
+    for (let i = 0; i < N; i++){
+      const a = (i / N) * Math.PI * 2;
+      const arm = i % 2 === 1; // shorter wider oral arms between long tentacles
+      const len = arm ? 30 : 52;
+      const g = new THREE.PlaneGeometry(arm ? 3.6 : 2.2, len, 1, 18);
+      g.translate(0, len / 2, 0);
+      const m = new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 0 }, uPhase: { value: a * 3.0 + (arm ? 1.7 : 0) }, uLen: { value: len }, uBoost: { value: 0 }, uColor: { value: new THREE.Color(col) } },
+        vertexShader: TENT_VERT, fragmentShader: TENT_FRAG,
+        transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      });
+      const mesh = new THREE.Mesh(g, m);
+      mesh.position.set(Math.cos(a) * R * 0.8, R * 0.3, Math.sin(a) * R * 0.8);
+      mesh.frustumCulled = false;
+      grp.add(mesh);
+      tentMats.push(m);
+    }
     grp.position.set(b.x, b.y, 0);
     stageGroup.add(grp);
-    bumperMeshes.push({ mesh: grp, bell, core, tentGeo, spin: 0, boost: 0, phase: b.phase || 0 });
+    bumperMeshes.push({ mesh: grp, bell, bellMat, core, coreGlow, tentMats, spin: 0, boost: 0, phase: b.phase || 0 });
   }
 
   function makeFunnel(f){
@@ -518,7 +596,14 @@ export function createScene(canvas){
       const d = (b.mesh.position.x - x) ** 2 + (b.mesh.position.y - y) ** 2;
       if (d < bd){ bd = d; best = b; }
     }
-    if (best && bd < 60 * 60) best.boost = 14;
+    if (best && bd < 60 * 60){
+      best.boost = 14;
+      const slot = pegLightPool[pegLightIdx++ % pegLightPool.length];
+      slot.light.color.copy(best.bellMat.uniforms.uColor.value);
+      slot.light.position.set(best.mesh.position.x, best.mesh.position.y, 60);
+      slot.light.intensity = 340;
+      slot.life = 1;
+    }
   }
 
   let heat = 0; // combo heat pulse 0..1
@@ -561,17 +646,16 @@ export function createScene(canvas){
     }
     for (const b of bumperMeshes){
       b.boost = Math.max(0, b.boost - dt * 20);
-      const pulse = 1 + Math.sin(t * 2.2 + b.phase) * 0.06 + b.boost * 0.05;
-      b.bell.scale.set(pulse, 1 / pulse, 1);
-      b.core.material.emissiveIntensity = 1.3 + Math.sin(t * 3 + b.phase) * 0.4 + b.boost * 0.4;
-      const tp = b.tentGeo.attributes.position.array;
-      for (let k = 0; k < 6; k++){
-        const a = (k / 6) * Math.PI * 2;
-        const sx = Math.cos(a) * 14, sw = Math.sin(t * 2.6 + k * 1.7) * 6;
-        tp[k * 6] = sx; tp[k * 6 + 1] = 0; tp[k * 6 + 2] = 0;
-        tp[k * 6 + 3] = sx + sw; tp[k * 6 + 4] = 30 + Math.sin(t * 1.8 + k) * 5; tp[k * 6 + 5] = 0;
-      }
-      b.tentGeo.attributes.position.needsUpdate = true;
+      const swim = Math.max(0, Math.sin(t * 1.6 + b.phase));
+      const kick = Math.min(1, b.boost * 0.12);
+      const u = b.bellMat.uniforms;
+      u.uTime.value = t;
+      u.uPulse.value = swim * 0.8 + kick;
+      u.uBoost.value = Math.min(1, b.boost * 0.14);
+      b.core.material.opacity = 0.55 + swim * 0.3 + kick * 0.3;
+      b.core.scale.setScalar(1 + swim * 0.15 + kick * 0.25);
+      b.coreGlow.material.opacity = 0.3 + swim * 0.2 + kick * 0.45;
+      for (const tm of b.tentMats){ tm.uniforms.uTime.value = t; tm.uniforms.uBoost.value = Math.min(1, b.boost * 0.14); }
     }
     if (funnelMesh){
       const up = funnelMesh.userData.upper;
