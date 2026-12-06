@@ -1,11 +1,11 @@
 // main.js — Clockwork Pinball game orchestration.
-import { generateStage, PEG_STYLE, BOARD_W, BOARD_H, bossAt } from './gen.js?v=43';
-import { makeBall, stepBall, simulateShot } from './physics.js?v=43';
-import { createScene } from './scene.js?v=43';
-import * as SND from './audio.js?v=43';
-import { hash32 } from './rng.js?v=43';
-import { t, getLang, toggleLang } from './i18n.js?v=43';
-import * as U from './upgrades.js?v=43';
+import { generateStage, PEG_STYLE, BOARD_W, BOARD_H, bossAt } from './gen.js?v=44';
+import { makeBall, stepBall, simulateShot } from './physics.js?v=44';
+import { createScene } from './scene.js?v=44';
+import * as SND from './audio.js?v=44';
+import { hash32 } from './rng.js?v=44';
+import { t, getLang, toggleLang } from './i18n.js?v=44';
+import * as U from './upgrades.js?v=44';
 
 const qs = new URLSearchParams(location.search);
 const AUTOPLAY = qs.get('autoplay') === '1';
@@ -35,12 +35,6 @@ const S = createScene(canvas);
 // ---- campaign save (separate key; existing cp:best / cp:lang untouched) ----
 const CAMP_KEY = 'cp:camp';
 const UPG_IDS = U.UPG_IDS;
-const TREE = {
-  lungs:  { max: 3, cost: (lv) => 8 + lv * 8 },
-  amp:    { max: 5, cost: (lv) => 6 + lv * 6 },
-  hunter: { max: 3, cost: (lv) => 10 + lv * 10 },
-  vision: { max: 1, cost: () => 25 },
-};
 function emptyUpg(){ const o = {}; for (const id of U.UPG_IDS) o[id] = 0; return o; }
 function loadCamp(){
   let c = {};
@@ -49,7 +43,7 @@ function loadCamp(){
     runs: c.runs | 0, pearls: c.pearls | 0, bestStage: c.bestStage | 0,
     upg: Object.assign(emptyUpg(), c.upg || {}),
     relics: Array.isArray(c.relics) ? c.relics : [],
-    tree: Object.assign({ lungs: 0, amp: 0, hunter: 0, vision: 0 }, c.tree || {}),
+    tree: Object.assign(Object.fromEntries(U.PERM_IDS.map(k => [k, 0])), c.tree || {}),
   };
 }
 const camp = loadCamp();
@@ -147,6 +141,7 @@ function newStage(n){
   G.stageNum = n;
   G.stageData = generateStage(G.seed, n);
   G.wells = []; G.zoneUsed = 0;
+  if (G.stageData.funnel && permLv('funnel')) G.stageData.funnel.r *= 1 + 0.05 * permLv('funnel');
   S.setStage(G.stageData);
   S.setDepth(Math.min(1, (G.stageNum - 1) / 9));
   if (G.stageData.boss) toast(t('bossAppear'));
@@ -167,14 +162,19 @@ function startGame(seed){
   G.upg = isCamp ? Object.assign(emptyUpg(), camp.upg) : emptyUpg();
   G.relics = isCamp ? [...camp.relics] : [];
   if (isCamp){
-    G.balls = Math.min(MAX_BALLS, START_BALLS + camp.tree.lungs + (has('pearl') ? 2 : 0));
+    G.balls = Math.min(MAX_BALLS, START_BALLS + U.LUNG_BONUS[camp.tree.lungs] + (has('pearl') ? 2 : 0));
+    G.rerolls = camp.tree.vision;
   }
-  S.setWhaleDur(has('tide') ? 11 : 7);
+  G.revived = false; if (!isCamp) G.rerolls = 0;
+  S.setWhaleDur(whaleDur());
   renderRelics();
   G.pegCount = 0;
   showPanel(null);
   newStage(1);
 }
+
+const permLv = (k) => (G.mode === 'camp' ? camp.tree[k] : 0);
+function whaleDur(){ return (has('tide') ? 11 : 7) + 0.5 * permLv('whale'); }
 
 function launch(){
   if (G.state === 'aim' && G.balls <= 0){ gameOver(); return; }
@@ -201,7 +201,7 @@ function endShot(kind){
   S.hideBallLight();
   G.live = [];
   const left = G.stageData.pegs.filter(p => !p.lit).length;
-  if (G.shotScore >= FREE_BALL_SCORE && kind !== 'catch' && G.balls < MAX_BALLS){
+  if (G.shotScore >= FREE_BALL_SCORE * (1 - 0.03 * permLv('freeball')) && kind !== 'catch' && G.balls < MAX_BALLS){
     G.balls++;
     toast(t('freeBall'));
   }
@@ -220,7 +220,7 @@ function endShot(kind){
 function draftUpgrades(){
   const pool = UPG_IDS.filter(id => G.upg[id] < U.UPG_MAX);
   for (let i = pool.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-  return pool.slice(0, 3 + (G.mode === 'camp' ? camp.tree.vision : 0));
+  return pool.slice(0, 3 + U.permVisionChoices(permLv('vision')));
 }
 const RELIC_POOL = U.RELIC_IDS;
 const has = (id) => G.relics.includes(id);
@@ -230,7 +230,7 @@ function renderRelics(){
 }
 function applyRelic(id){
   G.relics.push(id);
-  if (id === 'tide') S.setWhaleDur(11);
+  if (id === 'tide') S.setWhaleDur(whaleDur());
   if (id === 'pearl') G.balls = Math.min(MAX_BALLS, G.balls + 2);
   renderRelics();
   saveCamp();
@@ -248,7 +248,7 @@ function buildRelicDraft(){
   const ready = relPool.filter(x => !U.RELIC_REQ[x] || G.upg[U.RELIC_REQ[x]] > 0);
   if (ready.length >= 3) relPool = ready;
   for (let i = relPool.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [relPool[i], relPool[j]] = [relPool[j], relPool[i]]; }
-  for (const id of relPool.slice(0, 3 + (G.mode === 'camp' ? camp.tree.vision : 0))){
+  for (const id of relPool.slice(0, 3 + U.permVisionChoices(permLv('vision')))){
     const b = document.createElement('button');
     b.className = 'draft-card relic';
     b.innerHTML = '<b>' + t('rel_' + id) + '</b><span>' + t('rel_' + id + '_d') + '</span>';
@@ -256,13 +256,18 @@ function buildRelicDraft(){
     rowEl.appendChild(b);
   }
   box.appendChild(rowEl);
+  addReroll(box, buildRelicDraft);
 }
-function buildDraft(){
-  if (G.stageData.boss && !G.relicTaken?.[G.stageNum] && RELIC_POOL.some(x => !has(x))){
-    (G.relicTaken = G.relicTaken || {})[G.stageNum] = true;
-    buildRelicDraft();
-    return;
-  }
+function addReroll(box, fn){
+  if (!(G.rerolls > 0)) return;
+  const b = document.createElement('button');
+  b.className = 'sq-btn';
+  b.style.marginTop = '8px';
+  b.textContent = t('reroll') + ' (' + G.rerolls + ')';
+  b.addEventListener('click', () => { SND.uiClick(); G.rerolls--; fn(); });
+  box.appendChild(b);
+}
+function buildUpgDraft(){
   const box = el('draft');
   box.innerHTML = '';
   const h = document.createElement('div');
@@ -286,11 +291,20 @@ function buildDraft(){
     rowEl.appendChild(b);
   }
   box.appendChild(rowEl);
+  addReroll(box, buildUpgDraft);
+}
+function buildDraft(){
+  if (G.stageData.boss && !G.relicTaken?.[G.stageNum] && RELIC_POOL.some(x => !has(x))){
+    (G.relicTaken = G.relicTaken || {})[G.stageNum] = true;
+    buildRelicDraft();
+    return;
+  }
+  buildUpgDraft();
 }
 
 function stageClear(){
   G.state = 'clear';
-  const pearlGain = G.mode === 'camp' ? G.stageNum + (G.stageData.boss ? 5 : 0) : 0;
+  const pearlGain = G.mode === 'camp' ? U.pearlGain(G.stageNum, !!G.stageData.boss, camp.tree.mine) : 0;
   if (pearlGain){ camp.pearls += pearlGain; camp.bestStage = Math.max(camp.bestStage, G.stageNum); saveCamp(); }
   SND.clearFanfare();
   buildDraft();
@@ -309,6 +323,15 @@ function stageClear(){
 }
 
 function gameOver(){
+  if (G.mode === 'camp' && camp.tree.lifeline > 0 && !G.revived){
+    G.revived = true;
+    G.balls = U.permLifelineBalls(camp.tree.lifeline);
+    toast(t('revive'));
+    S.shockwave(LAUNCH_X, LAUNCH_Y, 0x59f2d8, 260);
+    G.state = 'aim';
+    hud();
+    return;
+  }
   G.state = 'over';
   if (G.mode === 'camp'){ camp.runs++; camp.bestStage = Math.max(camp.bestStage, G.stageNum - 1); saveCamp(); }
   SND.gameOverSnd();
@@ -336,7 +359,7 @@ const row = (k, v) => `<div class="srow"><span>${k}</span><b>${v}</b></div>`;
 function scorePegHit(e){
   G.combo++;
   G.maxCombo = Math.max(G.maxCombo, G.combo);
-  let gain = Math.round(PEG_STYLE[e.kind].score * G.mult * (G.crit ? 2 : 1) * G.ecoMult * (has('lens') ? 1.25 : 1) * (1 + G.wallBonus) * (G.mode === 'camp' ? 1 + 0.08 * camp.tree.amp : 1));
+  let gain = Math.round(PEG_STYLE[e.kind].score * G.mult * (G.crit ? 2 : 1) * G.ecoMult * (has('lens') ? 1.25 : 1) * (1 + G.wallBonus) * U.permAmp(permLv('amp')) * U.permDepth(permLv('depth'), G.stageNum) * (G.combo === 1 && !e.chained ? 1 + 0.3 * permLv('opener') : 1));
   if (e.kind === 'mult') G.mult = Math.min(G.mult + 1, 6);
   if (e.kind === 'crit') G.crit = true;
   G.score += gain;
@@ -363,7 +386,7 @@ function scorePegHit(e){
     if (!anyLeft){
       G.stageData.boss.alive = false;
       if (has('shell') && G.balls < MAX_BALLS){ G.balls++; hud(); }
-      const bonus = 2000 * G.mult + (G.mode === 'camp' ? 1000 * camp.tree.hunter : 0);
+      const bonus = 2000 * G.mult + 1000 * permLv('hunter');
       G.score += bonus;
       G.shotScore += bonus;
       toast(t('bossDown'));
@@ -468,7 +491,7 @@ function maybeSplit(x, y){
 function chainLightning(x, y){
   const targets = G.stageData.pegs.filter(p => !p.lit)
     .map(p => ({ p, d: (p.x - x) ** 2 + (p.y - y) ** 2 }))
-    .sort((a, b) => a.d - b.d).slice(0, 5);
+    .sort((a, b) => a.d - b.d).slice(0, 5 + Math.floor(permLv('jelly') / 2));
   if (!targets.length) return;
   toast(t('discharge'));
   S.shockwave(x, y, 0x9fd8ff, 170);
@@ -546,6 +569,7 @@ function sink(type, e){
     S.burst(e.x, e.y, 0x3fd9c0, 4, 120);
     SND.windSnd();
   } else if (type === 'funnelIn'){
+    if (permLv('funnel')){ const fb = 300 * permLv('funnel'); G.score += fb; G.shotScore += fb; popup(e.x, e.y - 30, '+' + fmt(fb), ''); }
     S.bubbleBurst(e.x, e.y, 14);
     SND.catchJingle();
     toast(t('funnelCatch'));
@@ -768,17 +792,18 @@ function renderTitle(){
     '<div class="camp-row"><span>' + t('campRuns') + ' / ' + t('campBest') + '</span><b>' + camp.runs + ' / ' + camp.bestStage + '</b></div>' +
     '<div class="camp-row"><span>' + t('campOwned') + '</span><b>' + (owned.length ? owned.join(' · ') : t('noneYet')) + '</b></div>' +
     '<div class="camp-row"><span>' + t('pearls') + '</span><b>' + camp.pearls + '</b></div><div class="tree-grid">';
-  for (const k of Object.keys(TREE)){
-    const lv = camp.tree[k], def = TREE[k], maxed = lv >= def.max;
-    const cost = def.cost(lv);
+  const ko = getLang() === 'ko';
+  for (const k of U.PERM_IDS){
+    const lv = camp.tree[k], maxed = lv >= U.PERM_MAX;
+    const cost = U.permCost(k, lv);
     html += '<button class="tree-btn" data-k="' + k + '"' + ((maxed || camp.pearls < cost) ? ' disabled' : '') + '><b>' + t('tree_' + k) +
-      ' ' + lv + '/' + def.max + '</b><span>' + t('tree_' + k + '_d') + '<br>' + (maxed ? t('maxed') : cost + ' ' + t('pearls')) + '</span></button>';
+      ' ' + lv + '/' + U.PERM_MAX + '</b><span>' + (maxed ? U.permStat(k, lv, ko) : 'Lv' + (lv + 1) + ' ' + U.permStat(k, lv + 1, ko)) + '<br>' + (maxed ? t('maxed') : cost + ' ' + t('pearls')) + '</span></button>';
   }
   box.innerHTML = html + '</div>';
   box.querySelectorAll('.tree-btn').forEach(b => b.addEventListener('click', () => {
-    const k = b.dataset.k, lv = camp.tree[k], def = TREE[k];
-    const cost = def.cost(lv);
-    if (lv >= def.max || camp.pearls < cost) return;
+    const k = b.dataset.k, lv = camp.tree[k];
+    const cost = U.permCost(k, lv);
+    if (lv >= U.PERM_MAX || camp.pearls < cost) return;
     camp.pearls -= cost; camp.tree[k]++;
     SND.uiClick(); saveCamp(); renderTitle();
   }));

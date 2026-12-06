@@ -45,3 +45,33 @@ export function upgStat(id, n, ko){
   }
   return '';
 }
+
+// ---- permanent growth (pearls), Campaign mode only. All Lv10. ----
+export const PERM_MAX = 10;
+export const PERM_IDS = ['lungs', 'amp', 'hunter', 'vision', 'mine', 'lifeline', 'freeball', 'jelly', 'whale', 'opener', 'funnel', 'depth'];
+const PERM_BASE = { lungs: 9, amp: 6, hunter: 4, vision: 6, mine: 5, lifeline: 8, freeball: 4, jelly: 4, whale: 3, opener: 4, funnel: 3, depth: 5 };
+// price of the NEXT level (n = current level): base x (1 + 0.4n + 0.1n^2); Lv10 costs ~4.4 coins of base x... total ~56x base
+export const permCost = (id, n) => Math.round(PERM_BASE[id] * (1 + 0.4 * n + 0.1 * n * n));
+export const LUNG_BONUS = [0, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3];
+export const pearlGain = (stage, boss, mineLv) => Math.round((stage * 2 + (boss ? 8 : 0)) * (1 + 0.06 * mineLv));
+export const permAmp = (n) => 1 + 0.05 * n;
+export const permDepth = (n, stage) => 1 + Math.min(0.1 * n, 0.01 * n * Math.max(0, stage - 1));
+export const permVisionChoices = (n) => (n >= 5 ? 1 : 0) + (n >= 10 ? 1 : 0);
+export const permLifelineBalls = (n) => 1 + Math.ceil(n / 2);
+export function permStat(id, n, ko){
+  switch (id){
+    case 'lungs': return ko ? `시작 구슬 +${LUNG_BONUS[n]}` : `+${LUNG_BONUS[n]} starting balls`;
+    case 'amp': return ko ? `점수 +${5 * n}%` : `+${5 * n}% score`;
+    case 'hunter': return ko ? `보스 보너스 +${(1000 * n).toLocaleString('en-US')}` : `+${(1000 * n).toLocaleString('en-US')} boss bonus`;
+    case 'vision': return ko ? `리롤 ${n}회/판 · 선택지 +${permVisionChoices(n)}` : `${n} rerolls/run · +${permVisionChoices(n)} choices`;
+    case 'mine': return ko ? `진주 +${6 * n}%` : `+${6 * n}% pearls`;
+    case 'lifeline': return ko ? `게임 오버 시 1회 부활, 구슬 ${permLifelineBalls(n)}개` : `revive once with ${permLifelineBalls(n)} balls`;
+    case 'freeball': return ko ? `무료 구슬 문턱 -${3 * n}%` : `free-ball threshold -${3 * n}%`;
+    case 'jelly': return ko ? `방전 대상 ${5 + Math.floor(n / 2)}개` : `discharge hits ${5 + Math.floor(n / 2)}`;
+    case 'whale': return ko ? `고래 x2 +${(0.5 * n).toFixed(1)}초` : `whale x2 +${(0.5 * n).toFixed(1)}s`;
+    case 'opener': return ko ? `샷의 첫 페그 점수 +${30 * n}%` : `first peg of a shot +${30 * n}%`;
+    case 'funnel': return ko ? `조개 반경 +${5 * n}% · 포획 +${300 * n}점` : `clam radius +${5 * n}% · catch +${300 * n}`;
+    case 'depth': return ko ? `단계당 점수 +${n}% (최대 +${10 * n}%)` : `+${n}% score per stage (max +${10 * n}%)`;
+  }
+  return '';
+}
