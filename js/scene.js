@@ -8,7 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=26';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=27';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
@@ -265,6 +265,7 @@ export function createScene(canvas){
     halo.scale.set(430, 300, 1);
     scene.add(halo);
     whaleEvt.obj = obj;
+    whaleEvt.mat = mat;
     whaleEvt.halo = halo;
   });
   const schoolEvt = { next: 30 + Math.random() * 22, active: 0, dir: 1, yBase: 420, fishes: [] };
@@ -991,7 +992,7 @@ export function createScene(canvas){
         const fade = Math.min(1, Math.min(k, 1 - k) * 5);
         w.obj.position.set(x, 330 + Math.sin(k * Math.PI) * 46, -70);
         w.obj.rotation.y = w.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
-        w.obj.material.opacity = 0.92 * fade;
+        w.mat.opacity = 0.92 * fade;
         w.halo.position.set(x, 330, -85);
         w.halo.material.opacity = 0.4 * fade;
         if (w.active <= 0){ w.obj.visible = false; w.halo.material.opacity = 0; w.next = t + 40 + Math.random() * 30; }
