@@ -1,9 +1,10 @@
 // main.js — Clockwork Pinball game orchestration.
-import { generateStage, PEG_STYLE, BOARD_W, BOARD_H, bossAt } from './gen.js?v=34';
-import { makeBall, stepBall, simulateShot } from './physics.js?v=34';
-import { createScene } from './scene.js?v=34';
-import * as SND from './audio.js?v=34';
-import { t, getLang, toggleLang } from './i18n.js?v=34';
+import { generateStage, PEG_STYLE, BOARD_W, BOARD_H, bossAt } from './gen.js?v=35';
+import { makeBall, stepBall, simulateShot } from './physics.js?v=35';
+import { createScene } from './scene.js?v=35';
+import * as SND from './audio.js?v=35';
+import { hash32 } from './rng.js?v=35';
+import { t, getLang, toggleLang } from './i18n.js?v=35';
 
 const qs = new URLSearchParams(location.search);
 const AUTOPLAY = qs.get('autoplay') === '1';
@@ -32,7 +33,7 @@ const S = createScene(canvas);
 
 const G = {
   state: 'title',       // title | aim | fly | clear | over | paused
-  seed: qs.get('seed') || randomSeed(),
+  seed: normSeed(qs.get('seed')) || randomSeed(),
   stageNum: 1,
   stageData: null,
   live: [],           // live balls in flight (split upgrade adds more)
@@ -56,8 +57,15 @@ const G = {
 };
 
 function randomSeed(){
-  const words = ['태엽', '톱니', '구슬', '증기', '황동', '용수철', '추', '바퀴'];
-  return words[Math.floor(Math.random() * words.length)] + '-' + Math.floor(1000 + Math.random() * 9000);
+  return String(Math.floor(100000 + Math.random() * 900000));
+}
+// seeds are digits only; any other text (test hooks) is hashed to a number
+function normSeed(s){
+  s = (s || '').trim();
+  if (!s) return '';
+  const d = s.replace(/\D/g, '');
+  if (d && d.length === s.length) return d.slice(0, 9);
+  return String(100000 + (hash32(s) % 900000));
 }
 
 function fmt(n){ return n.toLocaleString('en-US'); }
@@ -119,7 +127,7 @@ function newStage(n){
 }
 
 function startGame(seed){
-  G.seed = (seed || '').trim() || randomSeed();
+  G.seed = normSeed(seed) || randomSeed();
   G.score = 0;
   G.balls = START_BALLS;
   G.maxCombo = 0;
@@ -594,6 +602,8 @@ function frameBody(now){
 
 // boot
 applyI18n();
+ui.seedInput.setAttribute('inputmode', 'numeric');
+ui.seedInput.addEventListener('input', () => { ui.seedInput.value = ui.seedInput.value.replace(/\D/g, '').slice(0, 9); });
 ui.seedInput.value = G.seed;
 ui.seedInput.placeholder = t('seedHint');
 hud();
