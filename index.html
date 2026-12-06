@@ -34,6 +34,9 @@
   #hud-tl small { color: var(--brass-dim); font-size: 10px; letter-spacing: 1px; }
   #hud-tc { position: absolute; top: 54px; left: 12px; text-align: left; }
   #hud-score { font-size: 26px; color: #b8fff2; text-shadow: 0 0 14px rgba(89,242,216,.5); }
+  #eco-badge { display: none; margin-top: 4px; font-size: 13px; color: #0b2b26; background: #59f2d8; padding: 1px 8px; letter-spacing: 1px; }
+  #eco-badge.show { display: inline-block; animation: ecoPulse 0.8s infinite alternate; }
+  @keyframes ecoPulse { from { opacity: 1; } to { opacity: 0.55; } }
   #hud-best { font-size: 10px; color: var(--brass-dim); letter-spacing: 2px; }
   #hud-tr { position: absolute; top: 10px; right: 12px; display: flex; gap: 6px; pointer-events: auto; }
   .sq-btn {
@@ -123,7 +126,7 @@
   }
   #loading.hide { display: none; }
 </style>
-<script type="module">import { zzfx, ZZFX } from './js/vendor/zzfx.js?v=25'; window.zzfx = zzfx; window.ZZFX = ZZFX;</script>
+<script type="module">import { zzfx, ZZFX } from './js/vendor/zzfx.js?v=26'; window.zzfx = zzfx; window.ZZFX = ZZFX;</script>
 <script type="importmap">
 {
   "imports": {
@@ -145,6 +148,7 @@
     <div id="hud-tc">
       <div id="hud-score">0</div>
       <div id="hud-best">BEST 0</div>
+      <div id="eco-badge">×2</div>
     </div>
     <div id="hud-tr">
       <button class="sq-btn" id="btn-mute" title="sound">♪</button>
@@ -191,6 +195,6 @@
 
   <div id="loading" data-i18n="loading">기어 조립 중…</div>
 </div>
-<script type="module" src="js/main.js?v=25"></script>
+<script type="module" src="js/main.js?v=26"></script>
 </body>
 </html>

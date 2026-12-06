@@ -1,9 +1,9 @@
 // main.js — Clockwork Pinball game orchestration.
-import { generateStage, PEG_STYLE, BOARD_W, BOARD_H, bossAt } from './gen.js?v=25';
-import { makeBall, stepBall, simulateShot } from './physics.js?v=25';
-import { createScene } from './scene.js?v=25';
-import * as SND from './audio.js?v=25';
-import { t, getLang, toggleLang } from './i18n.js?v=25';
+import { generateStage, PEG_STYLE, BOARD_W, BOARD_H, bossAt } from './gen.js?v=26';
+import { makeBall, stepBall, simulateShot } from './physics.js?v=26';
+import { createScene } from './scene.js?v=26';
+import * as SND from './audio.js?v=26';
+import { t, getLang, toggleLang } from './i18n.js?v=26';
 
 const qs = new URLSearchParams(location.search);
 const AUTOPLAY = qs.get('autoplay') === '1';
@@ -20,6 +20,7 @@ const ui = {
   clearStats: el('clear-stats'), overStats: el('over-stats'),
   muteBtn: el('btn-mute'), langBtn: el('btn-lang'), pauseBtn: el('btn-pause'),
   popups: el('popups'), toast: el('toast'), loading: el('loading'),
+  eco: el('eco-badge'),
 };
 
 const LAUNCH_X = BOARD_W / 2, LAUNCH_Y = 64;
@@ -45,6 +46,9 @@ const G = {
   combo: 0, mult: 1, crit: false, shotScore: 0, maxCombo: 0,
   flyTime: 0,
   jellyCharge: 0,
+  ecoMult: 1,
+  _ecoOn: false,
+  _schoolOn: false,
   hitstop: 0,
   slowmo: 0,
   paused: false,
@@ -104,6 +108,7 @@ function newStage(n){
   G.stageNum = n;
   G.stageData = generateStage(G.seed, n);
   S.setStage(G.stageData);
+  S.setDepth(Math.min(1, (G.stageNum - 1) / 9));
   if (G.stageData.boss) toast(t('bossAppear'));
   G.state = 'aim';
   G.aimAngle = Math.PI / 2;
@@ -231,13 +236,13 @@ const row = (k, v) => `<div class="srow"><span>${k}</span><b>${v}</b></div>`;
 function scorePegHit(e){
   G.combo++;
   G.maxCombo = Math.max(G.maxCombo, G.combo);
-  let gain = PEG_STYLE[e.kind].score * G.mult * (G.crit ? 2 : 1);
+  let gain = Math.round(PEG_STYLE[e.kind].score * G.mult * (G.crit ? 2 : 1) * G.ecoMult);
   if (e.kind === 'mult') G.mult = Math.min(G.mult + 1, 6);
   if (e.kind === 'crit') G.crit = true;
   G.score += gain;
   G.shotScore += gain;
   S.lightPeg(e.id);
-  S.burst(e.x, e.y, PEG_STYLE[e.kind].color, 12, 240);
+  S.burst(e.x, e.y, PEG_STYLE[e.kind].color, e.kind === 'crit' ? 22 : 12, e.kind === 'crit' ? 340 : 240);
   S.shardBurst(e.x, e.y, PEG_STYLE[e.kind].color, e.kind === 'bronze' ? 4 : 9);
   SND.pegPing(G.combo);
   S.setHeat(Math.min(G.combo / 15, 1));
@@ -271,6 +276,7 @@ function scorePegHit(e){
         .sort((a, b) => a.d - b.d)[0];
       if (next){
         S.lightning(e.x, e.y, next.p.x, next.p.y);
+        S.burst(next.p.x, next.p.y, 0x9fd8ff, 7, 220);
         SND.zapSnd();
         next.p.hp = 0; next.p.lit = true;
         scorePegHit({ id: next.p.id, x: next.p.x, y: next.p.y, kind: next.p.kind, chained: true });
@@ -305,6 +311,7 @@ function chainLightning(x, y){
   let cx = x, cy = y;
   for (const { p } of targets){
     S.lightning(cx, cy, p.x, p.y);
+    S.burst(p.x, p.y, 0x9fd8ff, 6, 200);
     cx = p.x; cy = p.y;
     p.hp = 0; p.lit = true;
     scorePegHit({ id: p.id, x: p.x, y: p.y, kind: p.kind, chained: true });
@@ -316,7 +323,7 @@ function sink(type, e){
   if (type === 'peg'){
     scorePegHit(e);
   } else if (type === 'crack'){
-    const gain = Math.round(40 * G.mult * (G.crit ? 2 : 1));
+    const gain = Math.round(40 * G.mult * (G.crit ? 2 : 1) * G.ecoMult);
     G.score += gain;
     G.shotScore += gain;
     S.crackPeg(e.id);
@@ -330,7 +337,8 @@ function sink(type, e){
     S.addTrauma(0.1);
     SND.bumperSnd();
     maybeSplit(e.x, e.y);
-    const gain = Math.round(250 * G.mult * (G.crit ? 2 : 1));
+    S.bubbleBurst(e.x, e.y, 4);
+    const gain = Math.round(250 * G.mult * (G.crit ? 2 : 1) * G.ecoMult);
     G.score += gain;
     G.shotScore += gain;
     popup(e.x, e.y - 34, '+' + fmt(gain), '');
@@ -343,6 +351,7 @@ function sink(type, e){
     }
     hud();
   } else if (type === 'bomb'){
+    S.bubbleBurst(e.x, e.y, 12);
     S.burst(e.x, e.y, 0xff8a3c, 30, 420);
     S.shardBurst(e.x, e.y, 0xff8a3c, 16);
     S.shockwave(e.x, e.y, 0xff8a3c, 150);
@@ -351,7 +360,7 @@ function sink(type, e){
     SND.bombSnd();
     maybeSplit(e.x, e.y);
   } else if (type === 'bossHit'){
-    const gain = Math.round(150 * G.mult * (G.crit ? 2 : 1));
+    const gain = Math.round(150 * G.mult * (G.crit ? 2 : 1) * G.ecoMult);
     G.score += gain;
     G.shotScore += gain;
     S.bossPulse(e.x, e.y);
@@ -364,6 +373,7 @@ function sink(type, e){
     S.burst(e.x, e.y, 0x3fd9c0, 4, 120);
     SND.windSnd();
   } else if (type === 'funnelIn'){
+    S.bubbleBurst(e.x, e.y, 14);
     SND.catchJingle();
     toast(t('funnelCatch'));
     G.slowmo = 0.7;
@@ -374,6 +384,7 @@ function sink(type, e){
     toast(t('freeBall'));
     G.lastDeath = 'catch';
   } else if (type === 'drain'){
+    S.bubbleBurst(e.x, BOARD_H - 8, 10);
     SND.drainSnd();
     G.lastDeath = 'drain';
   }
@@ -476,6 +487,14 @@ function frame(now){
   if (G.slowmo > 0){ G.slowmo -= rawDt; dt *= 0.3; }
   elapsed += dt;
   if (!G.paused){
+    // eco events: whale = score x2 while crossing; school = occlusion toast
+    const wa = S.whaleActive();
+    if (wa && !G._ecoOn){ G.ecoMult = 2; toast(t('whale')); ui.eco.classList.add('show'); }
+    if (!wa && G._ecoOn){ G.ecoMult = 1; ui.eco.classList.remove('show'); }
+    G._ecoOn = wa;
+    const sc = S.schoolActive();
+    if (sc && !G._schoolOn) toast(t('school'));
+    G._schoolOn = sc;
     // boss drift runs during aim + flight so it feels alive
     const bs = G.stageData && G.stageData.boss;
     if (bs && bs.alive && (G.state === 'aim' || G.state === 'fly')){

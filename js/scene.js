@@ -8,7 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=25';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=26';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
@@ -252,6 +252,96 @@ export function createScene(canvas){
     steam.push(sp);
   }
 
+  // ---- eco events: whale pass (score x2) + fish school occlusion ----
+  const whaleEvt = { next: 18 + Math.random() * 18, active: 0, obj: null, halo: null, dir: 1 };
+  objLoader.load('assets/models/whale.obj', (obj) => {
+    const mat = new THREE.MeshBasicMaterial({ color: 0x2e7286, transparent: true, opacity: 0, depthWrite: false });
+    obj.traverse((c) => { if (c.isMesh) c.material = mat; });
+    const size = new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3()).length() || 1;
+    obj.scale.setScalar(360 / size);
+    obj.visible = false;
+    scene.add(obj);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x3fd9c0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    halo.scale.set(430, 300, 1);
+    scene.add(halo);
+    whaleEvt.obj = obj;
+    whaleEvt.halo = halo;
+  });
+  const schoolEvt = { next: 30 + Math.random() * 22, active: 0, dir: 1, yBase: 420, fishes: [] };
+  const schoolGrp = new THREE.Group();
+  schoolGrp.visible = false;
+  scene.add(schoolGrp);
+  for (let i = 0; i < 26; i++){
+    const m = new THREE.Mesh(new THREE.ConeGeometry(6.5, 24, 4),
+      new THREE.MeshBasicMaterial({ color: 0x0a222c, transparent: true, opacity: 0.95, depthWrite: false }));
+    schoolGrp.add(m);
+    schoolEvt.fishes.push({ m, ox: (Math.random() - 0.5) * 400, oy: (Math.random() - 0.5) * 250, s: 0.6 + Math.random() * 0.9, ph: Math.random() * 6.28 });
+  }
+  function whaleActive(){ return !!(whaleEvt.obj && whaleEvt.active > 0); }
+  function schoolActive(){ return schoolEvt.active > 0; }
+
+  // ---- depth: darker as you descend; only living light remains ----
+  let depthK = 0;
+  const DEPTH_BLACK = new THREE.Color(0x010409);
+  function applyDepthBg(){ scene.background = new THREE.Color(theme.bg).lerp(DEPTH_BLACK, depthK * 0.85); }
+  function setDepth(k){
+    depthK = Math.max(0, Math.min(1, k));
+    ambient.intensity = 0.35 * (1 - depthK * 0.8);
+    key.intensity = 1.4 * (1 - depthK * 0.65);
+    dustMat.opacity = 0.4 * (1 - depthK * 0.4);
+    bgLayers.forEach((c) => {
+      if (c.userData.baseOp === undefined) c.userData.baseOp = c.material.opacity;
+      c.material.opacity = c.userData.baseOp * (1 - depthK * 0.7);
+    });
+    moteGeo.setDrawRange(0, Math.floor(26 + depthK * (MOTES_N - 26)));
+    applyDepthBg();
+  }
+
+  // ---- bioluminescent motes (count grows with depth) ----
+  const MOTES_N = 120;
+  const motePos = new Float32Array(MOTES_N * 3);
+  for (let i = 0; i < MOTES_N; i++){
+    motePos[i * 3] = Math.random() * (BOARD_W + 300) - 150;
+    motePos[i * 3 + 1] = Math.random() * BOARD_H;
+    motePos[i * 3 + 2] = -30 + Math.random() * 60;
+  }
+  const moteGeo = new THREE.BufferGeometry();
+  moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+  moteGeo.setDrawRange(0, 26);
+  const motes = new THREE.Points(moteGeo,
+    new THREE.PointsMaterial({ color: 0x7ff2dc, size: 3.2, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+  motes.frustumCulled = false;
+  scene.add(motes);
+
+  // ---- bubble burst pool (기포) ----
+  const BUB_N = 90;
+  const bubPos = new Float32Array(BUB_N * 3);
+  const bubVel = new Float32Array(BUB_N * 3);
+  const bubLife = new Float32Array(BUB_N);
+  for (let i = 0; i < BUB_N; i++){ bubPos[i * 3 + 2] = -999; }
+  const bubGeo = new THREE.BufferGeometry();
+  bubGeo.setAttribute('position', new THREE.BufferAttribute(bubPos, 3));
+  const bubbles = new THREE.Points(bubGeo,
+    new THREE.PointsMaterial({ color: 0x9adfe8, size: 4, transparent: true, opacity: 0.7, depthWrite: false }));
+  bubbles.frustumCulled = false;
+  scene.add(bubbles);
+  let bubHead = 0;
+  function bubbleBurst(x, y, n = 8){
+    for (let k = 0; k < n; k++){
+      const i = bubHead = (bubHead + 1) % BUB_N;
+      bubPos[i * 3] = x + (Math.random() - 0.5) * 26;
+      bubPos[i * 3 + 1] = y + (Math.random() - 0.5) * 14;
+      bubPos[i * 3 + 2] = 6;
+      bubVel[i * 3] = (Math.random() - 0.5) * 60;
+      bubVel[i * 3 + 1] = -(70 + Math.random() * 120); // rise (y-down)
+      bubVel[i * 3 + 2] = 0;
+      bubLife[i] = 0.9 + Math.random() * 0.8;
+    }
+  }
+
+  // verification hooks
+  window.__eco = { whale(){ whaleEvt.next = 0; }, school(){ schoolEvt.next = 0; } };
+
   // ---- stage objects ----
   const stageGroup = new THREE.Group();
   scene.add(stageGroup);
@@ -494,7 +584,7 @@ export function createScene(canvas){
 
   function setTheme(i){
     theme = THEMES[i % THEMES.length];
-    scene.background = new THREE.Color(theme.bg);
+    applyDepthBg();
     dustMat.color.setHex(theme.dust);
     under.color.setHex(theme.molten);
     bgLayers.forEach(c => c.material.color.setHex(theme.rim));
@@ -891,10 +981,67 @@ export function createScene(canvas){
         sp.scale.set(sp.userData.sc, sp.userData.sc, 1);
       }
     }
+    // eco: whale crossing
+    if (whaleEvt.obj){
+      const w = whaleEvt;
+      if (w.active > 0){
+        w.active -= dt;
+        const k = 1 - Math.max(0, w.active) / 7;
+        const x = w.dir > 0 ? (-320 + k * (BOARD_W + 640)) : (BOARD_W + 320 - k * (BOARD_W + 640));
+        const fade = Math.min(1, Math.min(k, 1 - k) * 5);
+        w.obj.position.set(x, 330 + Math.sin(k * Math.PI) * 46, -70);
+        w.obj.rotation.y = w.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+        w.obj.material.opacity = 0.92 * fade;
+        w.halo.position.set(x, 330, -85);
+        w.halo.material.opacity = 0.4 * fade;
+        if (w.active <= 0){ w.obj.visible = false; w.halo.material.opacity = 0; w.next = t + 40 + Math.random() * 30; }
+      } else if (t >= w.next){
+        w.active = 7;
+        w.dir = Math.random() < 0.5 ? 1 : -1;
+        w.obj.visible = true;
+      }
+    }
+    // eco: fish school crossing in front of the board (occludes pegs)
+    if (schoolEvt.active > 0){
+      schoolEvt.active -= dt;
+      const k = 1 - Math.max(0, schoolEvt.active) / 6;
+      const baseX = schoolEvt.dir > 0 ? (-260 + k * (BOARD_W + 720)) : (BOARD_W + 260 - k * (BOARD_W + 720));
+      for (const f of schoolEvt.fishes){
+        f.m.position.set(baseX + f.ox * schoolEvt.dir, schoolEvt.yBase + f.oy + Math.sin(t * 6 + f.ph) * 7, 45);
+        f.m.scale.setScalar(f.s);
+        f.m.rotation.z = schoolEvt.dir > 0 ? -Math.PI / 2 : Math.PI / 2;
+      }
+      if (schoolEvt.active <= 0){ schoolGrp.visible = false; schoolEvt.next = t + 35 + Math.random() * 28; }
+    } else if (t >= schoolEvt.next){
+      schoolEvt.active = 6;
+      schoolEvt.dir = Math.random() < 0.5 ? 1 : -1;
+      schoolEvt.yBase = 240 + Math.random() * 380;
+      schoolGrp.visible = true;
+    }
+    // motes drift + twinkle
+    {
+      const mp = moteGeo.attributes.position.array;
+      for (let i = 0; i < MOTES_N; i++){
+        mp[i * 3] += Math.sin(t * 0.7 + i) * dt * 6;
+        mp[i * 3 + 1] -= dt * (5 + (i % 5));
+        if (mp[i * 3 + 1] < 0) mp[i * 3 + 1] = BOARD_H;
+      }
+      moteGeo.attributes.position.needsUpdate = true;
+      motes.material.opacity = 0.55 + Math.sin(t * 2.1) * 0.25;
+    }
+    // bubbles
+    for (let i = 0; i < BUB_N; i++){
+      if (bubLife[i] <= 0) continue;
+      bubLife[i] -= dt;
+      bubPos[i * 3] += bubVel[i * 3] * dt + Math.sin(t * 5 + i) * 0.4;
+      bubPos[i * 3 + 1] += bubVel[i * 3 + 1] * dt;
+      if (bubLife[i] <= 0) bubPos[i * 3 + 2] = -999;
+    }
+    bubGeo.attributes.position.needsUpdate = true;
     // heat pulse on molten glow + under light
     const hp = FX.heatPulse ? heat : 0;
     molten.material.opacity = 0.8 + hp * 0.4 + Math.sin(t * 2) * 0.05;
-    under.intensity = 320 + hp * 300 + Math.sin(t * 2.3) * 25;
+    under.intensity = (320 + hp * 300 + Math.sin(t * 2.3) * 25) * (1 - depthK * 0.55);
     // sparks
     for (let i = 0; i < PMAX; i++){
       if (pLife[i] <= 0) continue;
@@ -961,5 +1108,6 @@ export function createScene(canvas){
     setStage, clearStage, setTheme, lightPeg, setBall, setExtraBalls, hideBallLight, setAim, setAimTarget,
     burst, shardBurst, shockwave, bumperPulseAt, addTrauma, muzzleFlash, setHeat, update, resize, FX, debug, clearTrail, crackPeg, lightning,
     setBoss, bossPulse, bossDie,
+    whaleActive, schoolActive, setDepth, bubbleBurst,
   };
 }
