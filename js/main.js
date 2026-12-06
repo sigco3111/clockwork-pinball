@@ -1,9 +1,9 @@
 // main.js — Clockwork Pinball game orchestration.
-import { generateStage, PEG_STYLE, BOARD_W, BOARD_H, bossAt } from './gen.js?v=29';
-import { makeBall, stepBall, simulateShot } from './physics.js?v=29';
-import { createScene } from './scene.js?v=29';
-import * as SND from './audio.js?v=29';
-import { t, getLang, toggleLang } from './i18n.js?v=29';
+import { generateStage, PEG_STYLE, BOARD_W, BOARD_H, bossAt } from './gen.js?v=30';
+import { makeBall, stepBall, simulateShot } from './physics.js?v=30';
+import { createScene } from './scene.js?v=30';
+import * as SND from './audio.js?v=30';
+import { t, getLang, toggleLang } from './i18n.js?v=30';
 
 const qs = new URLSearchParams(location.search);
 const AUTOPLAY = qs.get('autoplay') === '1';
@@ -37,6 +37,7 @@ const G = {
   stageData: null,
   live: [],           // live balls in flight (split upgrade adds more)
   upg: { pierce: 0, volt: 0, split: 0 },
+  relics: [],
   pegCount: 0,
   lastDeath: 'drain',
   score: 0,
@@ -123,6 +124,9 @@ function startGame(seed){
   G.maxCombo = 0;
   G.live = [];
   G.upg = { pierce: 0, volt: 0, split: 0 };
+  G.relics = [];
+  S.setWhaleDur(7);
+  renderRelics();
   G.pegCount = 0;
   showPanel(null);
   newStage(1);
@@ -167,7 +171,42 @@ function endShot(kind){
 }
 
 const UPG_POOL = ['pierce', 'volt', 'split'];
+const RELIC_POOL = ['coil', 'tide', 'pearl', 'lens'];
+const has = (id) => G.relics.includes(id);
+function renderRelics(){
+  const r = el('relic-list');
+  if (r) r.textContent = G.relics.map(id => t('rel_' + id)).join(' · ');
+}
+function applyRelic(id){
+  G.relics.push(id);
+  if (id === 'tide') S.setWhaleDur(11);
+  if (id === 'pearl') G.balls = Math.min(MAX_BALLS, G.balls + 2);
+  renderRelics();
+}
+function buildRelicDraft(){
+  const box = el('draft');
+  box.innerHTML = '';
+  const h = document.createElement('div');
+  h.className = 'draft-title';
+  h.textContent = t('relTitle');
+  box.appendChild(h);
+  const rowEl = document.createElement('div');
+  rowEl.className = 'draft-row';
+  for (const id of RELIC_POOL.filter(x => !has(x)).slice(0, 3)){
+    const b = document.createElement('button');
+    b.className = 'draft-card relic';
+    b.innerHTML = '<b>' + t('rel_' + id) + '</b><span>' + t('rel_' + id + '_d') + '</span>';
+    b.addEventListener('click', () => { SND.uiClick(); applyRelic(id); hud(); buildDraft(); });
+    rowEl.appendChild(b);
+  }
+  box.appendChild(rowEl);
+}
 function buildDraft(){
+  if (G.stageData.boss && !G.relicTaken?.[G.stageNum] && RELIC_POOL.some(x => !has(x))){
+    (G.relicTaken = G.relicTaken || {})[G.stageNum] = true;
+    buildRelicDraft();
+    return;
+  }
   const box = el('draft');
   box.innerHTML = '';
   const h = document.createElement('div');
@@ -237,7 +276,7 @@ const row = (k, v) => `<div class="srow"><span>${k}</span><b>${v}</b></div>`;
 function scorePegHit(e){
   G.combo++;
   G.maxCombo = Math.max(G.maxCombo, G.combo);
-  let gain = Math.round(PEG_STYLE[e.kind].score * G.mult * (G.crit ? 2 : 1) * G.ecoMult);
+  let gain = Math.round(PEG_STYLE[e.kind].score * G.mult * (G.crit ? 2 : 1) * G.ecoMult * (has('lens') ? 1.25 : 1));
   if (e.kind === 'mult') G.mult = Math.min(G.mult + 1, 6);
   if (e.kind === 'crit') G.crit = true;
   G.score += gain;
@@ -352,11 +391,11 @@ function sink(type, e){
     G.shotScore += gain;
     popup(e.x, e.y - 34, '+' + fmt(gain), '');
     G.jellyCharge++;
-    if (G.jellyCharge >= 3){
+    if (G.jellyCharge >= (has('coil') ? 2 : 3)){
       G.jellyCharge = 0;
       chainLightning(e.x, e.y);
     } else {
-      toast(t('jellyCharge') + ' ' + G.jellyCharge + '/3');
+      toast(t('jellyCharge') + ' ' + G.jellyCharge + '/' + (has('coil') ? 2 : 3));
     }
     hud();
   } else if (type === 'bomb'){
@@ -576,7 +615,7 @@ function aimBest(){
 }
 
 window.__cp = {
-  G, launch, FX: S.FX, debug: S.debug, aimBest, clearTrail: S.clearTrail,
+  G, applyRelic, buildDraft, launch, FX: S.FX, debug: S.debug, aimBest, clearTrail: S.clearTrail,
   setAimDeg(deg){ G.aimAngle = Math.max(MIN_ANG, Math.min(MAX_ANG, deg * Math.PI / 180)); updateAimTarget(); },
   start(seed){ startGame(seed); },
   pegsLeft(){ return G.stageData ? G.stageData.pegs.filter(p => !p.lit).length : -1; },

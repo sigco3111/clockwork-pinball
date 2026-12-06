@@ -8,7 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=29';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=30';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
@@ -253,6 +253,8 @@ export function createScene(canvas){
   }
 
   // ---- eco events: whale pass (score x2) + fish school occlusion ----
+  let whaleDur = 7;
+  function setWhaleDur(d){ whaleDur = d; }
   const whaleEvt = { next: 18 + Math.random() * 18, active: 0, obj: null, halo: null, dir: 1 };
   objLoader.load('assets/models/whale.obj', (obj) => {
     const mat = new THREE.MeshBasicMaterial({ color: 0x2e7286, transparent: true, opacity: 0, depthWrite: false });
@@ -987,7 +989,7 @@ export function createScene(canvas){
       const w = whaleEvt;
       if (w.active > 0){
         w.active -= dt;
-        const k = 1 - Math.max(0, w.active) / 7;
+        const k = 1 - Math.max(0, w.active) / whaleDur;
         const x = w.dir > 0 ? (-320 + k * (BOARD_W + 640)) : (BOARD_W + 320 - k * (BOARD_W + 640));
         const fade = Math.min(1, Math.min(k, 1 - k) * 5);
         w.obj.position.set(x, 330 + Math.sin(k * Math.PI) * 46, -70);
@@ -997,7 +999,7 @@ export function createScene(canvas){
         w.halo.material.opacity = 0.4 * fade;
         if (w.active <= 0){ w.obj.visible = false; w.halo.material.opacity = 0; w.next = t + 40 + Math.random() * 30; }
       } else if (t >= w.next){
-        w.active = 7;
+        w.active = whaleDur;
         w.dir = Math.random() < 0.5 ? 1 : -1;
         w.obj.visible = true;
       }
@@ -1109,6 +1111,6 @@ export function createScene(canvas){
     setStage, clearStage, setTheme, lightPeg, setBall, setExtraBalls, hideBallLight, setAim, setAimTarget,
     burst, shardBurst, shockwave, bumperPulseAt, addTrauma, muzzleFlash, setHeat, update, resize, FX, debug, clearTrail, crackPeg, lightning,
     setBoss, bossPulse, bossDie,
-    whaleActive, schoolActive, setDepth, bubbleBurst,
+    whaleActive, schoolActive, setDepth, bubbleBurst, setWhaleDur,
   };
 }
