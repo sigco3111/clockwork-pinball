@@ -41,6 +41,8 @@ const G = {
   aimAngle: Math.PI / 2,
   combo: 0, mult: 1, crit: false, shotScore: 0, maxCombo: 0,
   flyTime: 0,
+  hitstop: 0,
+  slowmo: 0,
   paused: false,
 };
 
@@ -100,6 +102,7 @@ function newStage(n){
   S.setStage(G.stageData);
   G.state = 'aim';
   G.aimAngle = Math.PI / 2;
+  updateAimTarget();
   hud();
 }
 
@@ -120,6 +123,8 @@ function launch(){
   G.ball = makeBall(LAUNCH_X, LAUNCH_Y, Math.cos(G.aimAngle) * speed, Math.sin(G.aimAngle) * speed);
   G.state = 'fly';
   S.setAim(0, 0, null);
+  S.muzzleFlash();
+  S.setHeat(0);
   SND.launchSnd();
   hud();
 }
@@ -197,16 +202,24 @@ function sink(type, e){
     G.shotScore += gain;
     S.lightPeg(e.id);
     S.burst(e.x, e.y, PEG_STYLE[e.kind].color, 12, 240);
+    S.shardBurst(e.x, e.y, PEG_STYLE[e.kind].color, e.kind === 'bronze' ? 4 : 9);
     SND.pegPing(G.combo);
+    S.setHeat(Math.min(G.combo / 15, 1));
+    if (e.kind === 'crit'){ G.hitstop = Math.max(G.hitstop, 0.05); S.addTrauma(0.3); }
     popup(e.x, e.y - 18, '+' + fmt(gain), e.kind === 'crit' ? 'crit' : '');
     if (G.combo > 1 && G.combo % 5 === 0) toast(t('combo') + ' ' + G.combo);
     hud();
   } else if (type === 'bumper'){
     S.bumperPulseAt(e.x, e.y);
     S.burst(e.x, e.y, 0xe8b64c, 8, 200);
+    S.addTrauma(0.1);
     SND.bumperSnd();
   } else if (type === 'bomb'){
     S.burst(e.x, e.y, 0xb46bff, 30, 420);
+    S.shardBurst(e.x, e.y, 0xb46bff, 16);
+    S.shockwave(e.x, e.y, 0xb46bff, 150);
+    S.addTrauma(0.55);
+    G.hitstop = Math.max(G.hitstop, 0.07);
     SND.bombSnd();
   } else if (type === 'wind'){
     S.burst(e.x, e.y, 0x3fd9c0, 4, 120);
@@ -214,6 +227,9 @@ function sink(type, e){
   } else if (type === 'funnelIn'){
     SND.catchJingle();
     toast(t('funnelCatch'));
+    G.slowmo = 0.7;
+    S.shockwave(e.x, e.y, 0xe8b64c, 110);
+    S.addTrauma(0.35);
   } else if (type === 'catch'){
     if (G.balls < MAX_BALLS) G.balls++;
     toast(t('freeBall'));
@@ -236,9 +252,34 @@ function pointerAngle(ev){
   return Math.max(MIN_ANG, Math.min(MAX_ANG, a));
 }
 
+// aim prediction: march the ballistic path, find first peg it would touch
+function predictPeg(angle){
+  if (!G.stageData) return null;
+  const speed = 1000;
+  let x = LAUNCH_X, y = LAUNCH_Y;
+  let vx = Math.cos(angle) * speed, vy = Math.sin(angle) * speed;
+  const h = 1 / 120;
+  for (let i = 0; i < 170; i++){
+    vy += 1500 * h;
+    x += vx * h; y += vy * h;
+    if (x < 14 || x > BOARD_W - 14) vx = -vx * 0.8;
+    for (const p of G.stageData.pegs){
+      if (p.lit) continue;
+      const dx = x - p.x, dy = y - p.y;
+      if (dx * dx + dy * dy < (p.r + 8) * (p.r + 8)) return p.id;
+    }
+  }
+  return null;
+}
+
+function updateAimTarget(){
+  S.setAimTarget(predictPeg(G.aimAngle));
+}
+
 canvas.addEventListener('pointermove', (ev) => {
   if (G.state !== 'aim') return;
   G.aimAngle = pointerAngle(ev);
+  updateAimTarget();
 });
 canvas.addEventListener('pointerdown', (ev) => {
   SND.unlock();
@@ -287,18 +328,24 @@ function autoplayStep(dt){
 // main loop
 let last = performance.now(), elapsed = 0;
 function frame(now){
-  let dt = Math.min((now - last) / 1000, 0.05) * TIMESCALE;
+  const rawDt = Math.min((now - last) / 1000, 0.05);
   last = now;
+  let dt = rawDt * TIMESCALE;
+  if (G.slowmo > 0){ G.slowmo -= rawDt; dt *= 0.3; }
   elapsed += dt;
   if (!G.paused){
     if (G.state === 'aim'){
       S.setAim(LAUNCH_X, LAUNCH_Y, G.aimAngle, 190);
     }
     if (G.state === 'fly' && G.ball){
-      G.flyTime += dt;
-      const alive = stepBall(G.ball, G.stageData.pegs, G.stageData.bumpers, G.stageData.funnel, dt, sink);
-      if (alive && G.flyTime > 20){ sink('drain', { x: G.ball.x }); }
-      else if (alive && G.ball) S.setBall(G.ball.x, G.ball.y, true);
+      if (G.hitstop > 0){
+        G.hitstop -= rawDt; // freeze the struck ball only; effects keep running
+      } else {
+        G.flyTime += dt;
+        const alive = stepBall(G.ball, G.stageData.pegs, G.stageData.bumpers, G.stageData.funnel, dt, sink);
+        if (alive && G.flyTime > 20){ sink('drain', { x: G.ball.x }); }
+        else if (alive && G.ball) S.setBall(G.ball.x, G.ball.y, true);
+      }
     }
     autoplayStep(dt);
   }
@@ -318,8 +365,8 @@ requestAnimationFrame(frame);
 
 // verification hooks
 window.__cp = {
-  G, launch,
-  setAimDeg(deg){ G.aimAngle = Math.max(MIN_ANG, Math.min(MAX_ANG, deg * Math.PI / 180)); },
+  G, launch, FX: S.FX,
+  setAimDeg(deg){ G.aimAngle = Math.max(MIN_ANG, Math.min(MAX_ANG, deg * Math.PI / 180)); updateAimTarget(); },
   start(seed){ startGame(seed); },
   pegsLeft(){ return G.stageData ? G.stageData.pegs.filter(p => !p.lit).length : -1; },
 };
