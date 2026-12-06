@@ -110,6 +110,22 @@
   .draft-card b { display: block; font-size: 13px; color: #b8fff2; letter-spacing: 1px; margin-bottom: 5px; }
   .draft-card span { display: block; font-size: 10px; line-height: 1.55; color: var(--brass-dim); }
   .draft-card:hover { border-color: var(--brass); background: rgba(89,242,216,.12); }
+  .modes { display: flex; gap: 0; margin-bottom: 8px; }
+  .mode-btn { flex: 1; font-family: inherit; font-size: 14px; letter-spacing: 2px; padding: 9px 0; cursor: pointer; border-radius: 0;
+    background: transparent; color: var(--brass-dim); border: 1px solid var(--brass-dim); }
+  .mode-btn.on { background: rgba(89,242,216,.14); color: #b8fff2; border-color: var(--brass); }
+  .mode-desc { font-size: 10px; line-height: 1.6; color: var(--brass-dim); margin-bottom: 10px; min-height: 32px; }
+  #camp-box { text-align: left; margin-bottom: 8px; display: none; }
+  #camp-box.show { display: block; }
+  .camp-row { display: flex; justify-content: space-between; font-size: 11px; padding: 3px 0; border-bottom: 1px solid #0e2422; color: var(--brass-dim); }
+  .camp-row b { color: #b8fff2; font-weight: normal; }
+  .tree-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+  .tree-btn { font-family: inherit; text-align: left; cursor: pointer; border-radius: 0; background: rgba(89,242,216,.04);
+    border: 1px solid var(--brass-dim); color: var(--brass); padding: 7px 8px; }
+  .tree-btn b { display: block; font-size: 12px; color: #b8fff2; }
+  .tree-btn span { display: block; font-size: 9px; color: var(--brass-dim); line-height: 1.5; }
+  .tree-btn:disabled { opacity: .45; cursor: default; }
+  .tree-btn:not(:disabled):hover { border-color: var(--brass); background: rgba(89,242,216,.12); }
   .credit { font-size: 9px; color: #1c3a38; letter-spacing: 2px; margin-top: 14px; }
   .srow {
     display: flex; justify-content: space-between; gap: 30px;
@@ -126,7 +142,7 @@
   }
   #loading.hide { display: none; }
 </style>
-<script type="module">import { zzfx, ZZFX } from './js/vendor/zzfx.js?v=38'; window.zzfx = zzfx; window.ZZFX = ZZFX;</script>
+<script type="module">import { zzfx, ZZFX } from './js/vendor/zzfx.js?v=39'; window.zzfx = zzfx; window.ZZFX = ZZFX;</script>
 <script type="importmap">
 {
   "imports": {
@@ -166,7 +182,10 @@
       <div class="sub">ABYSSAL PINBALL</div>
       <h1 data-i18n="title">태엽 마도 핀볼</h1>
       <div class="sub" data-i18n="subtitle">톱니와 구슬의 탄막</div>
-      <div class="seedrow">
+      <div class="modes"><button class="mode-btn" id="mode-camp">기본모드</button><button class="mode-btn" id="mode-free">자유모드</button></div>
+      <div id="mode-desc" class="mode-desc"></div>
+      <div id="camp-box"></div>
+      <div class="seedrow" id="seed-row">
         <label data-i18n="seedLabel">시드</label>
         <input id="seed-input" maxlength="24">
         <button class="sq-btn" id="btn-random" data-i18n="">↻</button>
@@ -195,6 +214,6 @@
 
   <div id="loading" data-i18n="loading">기어 조립 중…</div>
 </div>
-<script type="module" src="js/main.js?v=38"></script>
+<script type="module" src="js/main.js?v=39"></script>
 </body>
 </html>

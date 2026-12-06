@@ -1,6 +1,6 @@
 // physics.js — ball vs pegs/bumpers/walls/funnel. Pure logic, no rendering.
 // Board coords: x right, y down, 540x960. Ball launches from top center downward.
-import { PEG_STYLE, BOARD_W, BOARD_H, bossAt } from './gen.js?v=38';
+import { PEG_STYLE, BOARD_W, BOARD_H, bossAt } from './gen.js?v=39';
 
 const GRAV = 1500;          // px/s^2
 const REST_PEG = 0.92;      // peg restitution
@@ -10,6 +10,13 @@ const BALL_R = 8;
 const BUMPER_R = 30;
 const MAX_SPEED = 2400;
 const STEP = 1 / 240;
+
+// pierce levels: Lv1 teal, Lv2 +gold/blue, Lv3 +red/weak points
+const PIERCE_KINDS = [[], ['bronze'], ['bronze', 'crit', 'wind'], ['bronze', 'crit', 'wind', 'mult', 'weak']];
+function pierces(level, kind){
+  if (!level) return false;
+  return PIERCE_KINDS[Math.min(3, level)].includes(kind);
+}
 
 export function makeBall(x, y, vx, vy){
   return { x, y, vx, vy, r: BALL_R, caught: 0, windCool: {} };
@@ -95,7 +102,7 @@ export function simulateShot(ball, pegs, bumpers, funnel, opts = {}){
       const rr = p.r + ball.r;
       const d2 = dx * dx + dy * dy;
       if (d2 >= rr * rr) continue;
-      if (opts.pierce && p.kind === 'bronze'){
+      if (pierces(opts.pierce, p.kind)){
         p.hp = 0; p.lit = true;
         combo++;
         const g0 = Math.round(PEG_STYLE[p.kind].score * mult * (crit ? 2 : 1));
@@ -214,6 +221,23 @@ export function stepBall(ball, pegs, bumpers, funnel, dt, sink, opts = {}){
         sink('wind', { x: p.x, y: p.y });
       }
     }
+    if (opts.magnet){
+      // magnet: pull toward the nearest unlit peg in range
+      const R = 70 + 25 * opts.magnet;
+      let best = null, bd = R * R;
+      for (const p of pegs){
+        if (p.lit) continue;
+        const dx = p.x - ball.x, dy = p.y - ball.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < bd && d2 > 100){ bd = d2; best = p; }
+      }
+      if (best){
+        const d = Math.sqrt(bd);
+        const a = (650 + 300 * opts.magnet) * (1 - d / R);
+        ball.vx += ((best.x - ball.x) / d) * a * h;
+        ball.vy += ((best.y - ball.y) / d) * a * h;
+      }
+    }
     if (opts.vents){
       for (const v of opts.vents){
         if (ball.y > v.y0 && Math.abs(ball.x - v.x) < v.w){
@@ -250,7 +274,7 @@ export function stepBall(ball, pegs, bumpers, funnel, dt, sink, opts = {}){
       const rr = p.r + ball.r;
       const d2 = dx * dx + dy * dy;
       if (d2 >= rr * rr) continue;
-      if (opts.pierce && p.kind === 'bronze'){
+      if (pierces(opts.pierce, p.kind)){
         p.hp = 0; p.lit = true;
         sink('peg', { id: p.id, x: p.x, y: p.y, kind: p.kind });
         continue;
