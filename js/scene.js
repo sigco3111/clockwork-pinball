@@ -8,7 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=33';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=34';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
@@ -595,9 +595,9 @@ export function createScene(canvas){
   function makeRock(rk){
     const g = new THREE.Group();
     const m = new THREE.Mesh(new THREE.IcosahedronGeometry(rk.r, 1),
-      new THREE.MeshStandardMaterial({ color: 0x5a4f3c, roughness: 0.9, metalness: 0.1, emissive: 0x2a2416, emissiveIntensity: 0.6, flatShading: true }));
+      new THREE.MeshStandardMaterial({ color: 0x9a8a62, roughness: 0.8, metalness: 0.1, emissive: 0x6a5a34, emissiveIntensity: 1.4, flatShading: true }));
     m.rotation.set(Math.random() * 3, Math.random() * 3, 0);
-    const rim = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xc8b070, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const rim = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xe0c880, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }));
     rim.scale.set(rk.r * 3.6, rk.r * 3.6, 1);
     rim.position.z = -2;
     g.add(rim, m);
@@ -607,7 +607,7 @@ export function createScene(canvas){
 
   function makeWreck(){
     const g = new THREE.Group();
-    const mat = new THREE.MeshStandardMaterial({ color: 0x3a3428, roughness: 0.9, emissive: 0x15110a, emissiveIntensity: 0.8, flatShading: true });
+    const mat = new THREE.MeshStandardMaterial({ color: 0x6a5e44, roughness: 0.8, emissive: 0x4a4026, emissiveIntensity: 1.6, flatShading: true });
     const hull = new THREE.Mesh(new THREE.BoxGeometry(250, 60, 30), mat);
     const bow = new THREE.Mesh(new THREE.ConeGeometry(30, 70, 4), mat);
     bow.rotation.z = -Math.PI / 2; bow.position.set(160, 0, 0);
