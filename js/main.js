@@ -1,9 +1,9 @@
 // main.js — Clockwork Pinball game orchestration.
-import { generateStage, PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=8';
-import { makeBall, stepBall, simulateShot } from './physics.js?v=8';
-import { createScene } from './scene.js?v=8';
-import * as SND from './audio.js?v=8';
-import { t, getLang, toggleLang } from './i18n.js?v=8';
+import { generateStage, PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=9';
+import { makeBall, stepBall, simulateShot } from './physics.js?v=9';
+import { createScene } from './scene.js?v=9';
+import * as SND from './audio.js?v=9';
+import { t, getLang, toggleLang } from './i18n.js?v=9';
 
 const qs = new URLSearchParams(location.search);
 const AUTOPLAY = qs.get('autoplay') === '1';
@@ -282,6 +282,7 @@ canvas.addEventListener('pointermove', (ev) => {
   updateAimTarget();
 });
 canvas.addEventListener('pointerdown', (ev) => {
+  SND.startBgm();
   SND.unlock();
   if (G.state !== 'aim') return;
   G.aimAngle = pointerAngle(ev);

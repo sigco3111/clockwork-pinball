@@ -5,7 +5,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=7';
+import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=9';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
@@ -66,6 +68,11 @@ export function createScene(canvas){
   // env reflections for metal
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  // real HDRI environment (ambientCG NightEnvironmentHDRI011, CC0 - our asset library)
+  new EXRLoader().load('assets/env/night011.exr', (tex) => {
+    scene.environment = pmrem.fromEquirectangular(tex).texture;
+    tex.dispose();
+  });
 
   let theme = THEMES[0];
   scene.background = new THREE.Color(theme.bg);
@@ -77,6 +84,14 @@ export function createScene(canvas){
   under.position.set(BOARD_W / 2, BOARD_H + 60, 120);
   const ballLight = new THREE.PointLight(0x9af2e0, 0, 340, 1.6);
   scene.add(ambient, key, under, ballLight);
+  // dynamic light pool: every lit peg becomes a real light source briefly
+  const pegLightPool = [];
+  for (let i = 0; i < 6; i++){
+    const pl = new THREE.PointLight(0xffffff, 0, 300, 1.6);
+    scene.add(pl);
+    pegLightPool.push({ light: pl, life: 0 });
+  }
+  let pegLightIdx = 0;
 
   // composer with bloom
   const composer = new EffectComposer(renderer);
@@ -136,9 +151,11 @@ export function createScene(canvas){
     bgLayers.push(m);
     return m;
   }
+  const spireMeshes = [];
   function addSpire(x, r, h, z, op){
     const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7),
-      new THREE.MeshBasicMaterial({ color: theme.rim, transparent: true, opacity: op, depthWrite: false }));
+      new THREE.MeshStandardMaterial({ color: theme.rim, roughness: 0.95, metalness: 0.08, transparent: true, opacity: op, depthWrite: false, envMapIntensity: 0.5 }));
+    spireMeshes.push(m);
     m.position.set(x, BOARD_H - h / 2 + 40, z);
     m.userData.spin = 0;
     scene.add(m);
@@ -153,6 +170,42 @@ export function createScene(canvas){
   addSpire(280, 90, 300, -260, 0.6);
   addSpire(-40, 130, 340, -250, 0.5);
   addSpire(560, 110, 400, -260, 0.55);
+
+  // our asset library: Kenney light-mask godrays + ambientCG rock PBR on spires
+  const texLoader = new THREE.TextureLoader();
+  texLoader.load('assets/tex/godray_cone.png', (t) => {
+    t.colorSpace = THREE.SRGBColorSpace;
+    for (const m of bgLayers) if (m.material && m.material.map === rayTex){ m.material.map = t; m.material.needsUpdate = true; }
+  });
+  for (const [slot, file] of [['map', 'rock_color'], ['normalMap', 'rock_normal'], ['roughnessMap', 'rock_rough'], ['aoMap', 'rock_ao']]){
+    texLoader.load('assets/tex/' + file + '.jpg', (t) => {
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(1.5, 3);
+      for (const sp of spireMeshes){ sp.material[slot] = t; sp.material.needsUpdate = true; }
+    });
+  }
+
+  // our asset library: Quaternius animated fish as drifting silhouettes
+  const fishSchool = [];
+  const objLoader = new OBJLoader();
+  function addFish(url, targetLen, y, z, speed, tint, op){
+    objLoader.load(url, (obj) => {
+      const mat = new THREE.MeshStandardMaterial({ color: tint, roughness: 0.85, metalness: 0.15, transparent: true, opacity: op, envMapIntensity: 0.7 });
+      obj.traverse((c) => { if (c.isMesh) c.material = mat; });
+      const size = new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3()).length() || 1;
+      obj.scale.setScalar(targetLen / size);
+      obj.rotation.y = Math.PI / 2;
+      obj.position.set(-200 - Math.random() * 300, y, z);
+      obj.userData = { speed, bob: Math.random() * 6.28, baseY: y };
+      scene.add(obj);
+      fishSchool.push(obj);
+    });
+  }
+  addFish('assets/models/manta.obj', 150, 430, -170, 16, 0x14333d, 0.9);
+  addFish('assets/models/fish1.obj', 60, 520, -130, 30, 0x16404c, 0.85);
+  addFish('assets/models/fish2.obj', 55, 340, -150, 34, 0x16404c, 0.85);
+  addFish('assets/models/fish3.obj', 65, 250, -110, 26, 0x123540, 0.8);
+  addFish('assets/models/shark.obj', 220, 640, -290, 11, 0x0b1f27, 0.92);
 
   // drifting dust
   const DUST_N = 90;
@@ -280,6 +333,11 @@ export function createScene(canvas){
     rec.gem.material.emissiveIntensity = 3.2;
     if (FX.flash) rec.glow.material.opacity = 1;
     rec.glow.scale.set(64, 64, 1);
+    const slot = pegLightPool[pegLightIdx++ % pegLightPool.length];
+    slot.light.color.set(rec.color);
+    slot.light.position.set(rec.group.position.x, rec.group.position.y, 60);
+    slot.light.intensity = 340;
+    slot.life = 1;
   }
 
   // ---- camera trauma shake + kick ----
@@ -468,6 +526,16 @@ export function createScene(canvas){
   function update(dt, t){
     trauma = Math.max(0, trauma - dt * 1.6);
     applyShake(t);
+
+    for (const s of pegLightPool){
+      if (s.life > 0){ s.life = Math.max(0, s.life - dt * 0.9); s.light.intensity = 340 * s.life * s.life; }
+    }
+    for (const f of fishSchool){
+      f.position.x += f.userData.speed * dt;
+      f.userData.bob += dt;
+      f.position.y = f.userData.baseY + Math.sin(f.userData.bob * 1.2) * 14;
+      if (f.position.x > BOARD_W + 260) f.position.x = -260;
+    }
 
     for (const rec of pegMeshes.values()){
       if (rec.state === 'idle'){

@@ -6,7 +6,21 @@ export function isMuted(){ return muted; }
 export function toggleMute(){
   muted = !muted;
   localStorage.setItem('cp:muted', muted ? '1' : '0');
+  if (bgm) bgm.muted = muted;
   return muted;
+}
+
+// ambient BGM from our asset library (Cleyton RX "Underwater", CC0)
+let bgm = null;
+export function startBgm(){
+  if (bgm) { bgm.play().catch(() => {}); return; }
+  try {
+    bgm = new Audio('assets/audio/underwater.mp3');
+    bgm.loop = true;
+    bgm.volume = 0.2;
+    bgm.muted = muted;
+    bgm.play().catch(() => {});
+  } catch (e) { /* no bgm — game stays playable */ }
 }
 
 // Call on first user gesture so the AudioContext can start.
