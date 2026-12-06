@@ -8,7 +8,8 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=40';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=41';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
@@ -188,11 +189,57 @@ export function createScene(canvas){
   addRay(120, 130, -420, 0.24, 1);
   addRay(330, 200, -430, 0.17, -1);
   addRay(480, 90, -410, 0.21, 1);
-  addSpire(60, 120, 380, -400, 0.5);
-  addSpire(470, 150, 470, -410, 0.45);
-  addSpire(280, 90, 300, -260, 0.6);
-  addSpire(-40, 130, 340, -250, 0.5);
-  addSpire(560, 110, 400, -260, 0.55);
+
+  // seabed reef: MIT-licensed Petalwake coral / sea fan / boulder GLBs (our asset library), replaces the old cone spires
+  const reefItems = [];
+  const reefLoader = new GLTFLoader();
+  const reefGltf = {};
+  function tintReef(){
+    const c = new THREE.Color(theme.rim).lerp(new THREE.Color(0xffffff), 0.4).multiplyScalar(1 - 0.55 * depthK);
+    for (const it of reefItems) it.obj.traverse((m) => { if (m.isMesh && m.material && m.material.color){ m.material.color.copy(c).multiplyScalar(it.shade); } });
+  }
+  function addReef(name, x, baseY, z, height, shade, flip, sway){
+    const place = () => {
+      const src = reefGltf[name];
+      if (!src) return;
+      const obj = src.clone(true);
+      obj.traverse((m) => { if (m.isMesh){ m.material = m.material.clone(); m.material.side = THREE.DoubleSide; m.material.envMapIntensity = 0.6; } });
+      const box = new THREE.Box3().setFromObject(obj);
+      const size = box.getSize(new THREE.Vector3());
+      const k = height / (size.y || 1);
+      obj.scale.setScalar(k);
+      const b2 = new THREE.Box3().setFromObject(obj);
+      const ctr = b2.getCenter(new THREE.Vector3());
+      obj.position.set(-ctr.x, -b2.min.y, -ctr.z);
+      const inner = new THREE.Group(); inner.add(obj);
+      inner.scale.set(flip, 1, 1);
+      const pivot = new THREE.Group(); pivot.add(inner);
+      pivot.rotation.x = Math.PI; // y-down world: grow upward on screen
+      pivot.position.set(x, baseY, z);
+      pivot.userData = { sway, ph: Math.random() * 6.28 };
+      scene.add(pivot);
+      reefItems.push({ obj: pivot, shade: shade });
+      tintReef();
+    };
+    if (reefGltf[name]) return place();
+    reefLoader.load('assets/models/reef/' + name + '.glb', (g) => { reefGltf[name] = g.scene; place(); });
+  }
+  const SEABED = BOARD_H + 20;
+  // far layer: big, dark
+  addReef('boulders', 90, SEABED, -380, 300, 0.55, 1, 0);
+  addReef('boulders', 470, SEABED, -380, 260, 0.5, -1, 0);
+  addReef('east_coral', 250, SEABED, -400, 230, 0.6, 1, 0.01);
+  // near flanks
+  addReef('east_coral', -60, SEABED, -120, 300, 0.9, 1, 0.01);
+  addReef('east_coralbush', -10, SEABED, -110, 160, 1.0, 1, 0.03);
+  addReef('east_seafan', 40, SEABED, -100, 210, 1.0, 1, 0.04);
+  addReef('east_coral', 600, SEABED, -120, 280, 0.9, -1, 0.01);
+  addReef('east_seafan', 560, SEABED, -100, 230, 1.0, -1, 0.04);
+  addReef('east_coralbush', 520, SEABED, -110, 150, 1.0, -1, 0.03);
+  addReef('east_anemone', -30, SEABED, -90, 90, 1.0, 1, 0.06);
+  addReef('east_seaholly', 580, SEABED, -90, 110, 1.0, 1, 0.06);
+  addReef('seapoppy', 150, SEABED, -150, 80, 1.0, 1, 0.05);
+  addReef('east_seaholly', 400, SEABED, -150, 90, 1.0, -1, 0.05);
 
   // our asset library: Kenney light-mask godrays + ambientCG rock PBR on spires
   const texLoader = new THREE.TextureLoader();
@@ -301,6 +348,7 @@ export function createScene(canvas){
     });
     moteGeo.setDrawRange(0, Math.floor(26 + depthK * (MOTES_N - 26)));
     applyDepthBg();
+    tintReef();
   }
 
   // ---- bioluminescent motes (count grows with depth) ----
@@ -654,6 +702,7 @@ export function createScene(canvas){
     dustMat.color.setHex(theme.dust);
     under.color.setHex(theme.molten);
     bgLayers.forEach(c => c.material.color.setHex(theme.rim));
+    tintReef();
   }
 
   function crackPeg(id){
@@ -1044,6 +1093,7 @@ export function createScene(canvas){
       if (dp[i * 3 + 1] < 0) dp[i * 3 + 1] = BOARD_H;
     }
     dustGeo.attributes.position.needsUpdate = true;
+    for (const it of reefItems){ const u = it.obj.userData; if (u.sway) it.obj.rotation.z = Math.sin(t * 0.6 + u.ph) * u.sway * 2; }
     for (const c of bgLayers){
       if (c.userData.sway) c.rotation.z = 0.28 + Math.sin(t * 0.3 * c.userData.sway) * 0.06;
       else if (c.userData.spin) c.rotation.z += c.userData.spin * dt;
