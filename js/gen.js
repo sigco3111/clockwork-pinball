@@ -1,5 +1,5 @@
 // gen.js — seeded stage composition. Same (seed, stage) => same layout.
-import { hash32, mulberry32, pick, irand, frand } from './rng.js?v=23';
+import { hash32, mulberry32, pick, irand, frand } from './rng.js?v=24';
 
 export const BOARD_W = 540;
 export const BOARD_H = 960;
@@ -14,7 +14,17 @@ export const PEG_STYLE = {
   bomb:   { score: 150, color: 0xff8a3c, hp: 1 }, // hydrothermal vent
   wind:   { score: 150, color: 0x6bb8ff, hp: 1 }, // deep current
   prism:  { score: 120, color: 0xf2ead8, hp: 3 }, // pearl shard — 3 hits
+  weak:   { score: 300, color: 0xaef7ff, hp: 1 }, // boss weak point
 };
+
+// Boss (anglerfish) drift: deterministic position from its own clock
+export function bossAt(boss, t){
+  const tt = t ?? boss.t;
+  return {
+    x: boss.cx + Math.sin(tt * boss.speed + boss.phase) * boss.amp,
+    y: boss.cy + Math.sin(tt * boss.speed * 0.63 + boss.phase * 1.7) * 16,
+  };
+}
 const ARCHETYPES = ['ring', 'funnel', 'twin', 'wave', 'scatter', 'fortress'];
 
 function farEnough(list, x, y, gap){
@@ -159,8 +169,34 @@ function assignKinds(rng, points, stage){
   return kinds;
 }
 
+function bossLayout(rng, stage, seedStr){
+  const cx = 270, cy = 225;
+  const boss = {
+    cx, cy, r: 82,
+    amp: frand(rng, 60, 90),
+    speed: 0.55 + stage * 0.015,
+    phase: rng() * Math.PI * 2,
+    t: 0, x: cx, y: cy, alive: true,
+  };
+  const pegs = [];
+  const n = 5;
+  for (let i = 0; i < n; i++){
+    const a = Math.PI * (0.25 + 0.5 * (i / (n - 1))); // arc below the boss (y-down)
+    const rad = 172 + frand(rng, -10, 10);
+    pegs.push({
+      id: `s${stage}w${i}`,
+      x: Math.max(X_MIN, Math.min(X_MAX, cx + Math.cos(a) * rad)),
+      y: cy + Math.sin(a) * rad,
+      r: PEG_R + 2, kind: 'weak', lit: false, hp: 1,
+    });
+  }
+  const bumpers = placeBumpers(rng, pegs);
+  return { seed: seedStr, stage, arche: 'boss', pegs, bumpers, funnel: null, boss, theme: (stage - 1) % 3 };
+}
+
 export function generateStage(seedStr, stage){
   const rng = mulberry32(hash32(seedStr) ^ (stage * 2654435761));
+  if (stage % 3 === 0) return bossLayout(rng, stage, seedStr);
   const arche = pick(rng, ARCHETYPES);
   const points = [];
   BUILDERS[arche](rng, points);
@@ -169,7 +205,5 @@ export function generateStage(seedStr, stage){
     id: `s${stage}p${i}`, x: p.x, y: p.y, r: PEG_R, kind: kinds[i], lit: false, hp: PEG_STYLE[kinds[i]].hp,
   }));
   const bumpers = placeBumpers(rng, points);
-  const hasFunnel = stage % 3 === 0;
-  const funnel = hasFunnel ? { x: frand(rng, 230, 310), y: 800, r: 34 } : null;
-  return { seed: seedStr, stage, arche, pegs, bumpers, funnel, theme: (stage - 1) % 3 };
+  return { seed: seedStr, stage, arche, pegs, bumpers, funnel: null, boss: null, theme: (stage - 1) % 3 };
 }

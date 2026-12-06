@@ -1,6 +1,6 @@
 // physics.js — ball vs pegs/bumpers/walls/funnel. Pure logic, no rendering.
 // Board coords: x right, y down, 540x960. Ball launches from top center downward.
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=23';
+import { PEG_STYLE, BOARD_W, BOARD_H, bossAt } from './gen.js?v=24';
 
 const GRAV = 1500;          // px/s^2
 const REST_PEG = 0.92;      // peg restitution
@@ -152,6 +152,26 @@ export function simulateShot(ball, pegs, bumpers, funnel, opts = {}){
       emit('bumper', { x: bp.x, y: bp.y, type: bp.type });
     }
 
+    // boss body: hard knockback, no damage (weak pegs are the target)
+    const sb = opts.boss;
+    if (sb && sb.alive){
+      ball.bossCool = Math.max(0, (ball.bossCool || 0) - STEP);
+      const bp = bossAt(sb, sb.t + t);
+      const dx = ball.x - bp.x, dy = ball.y - bp.y;
+      const rr = sb.r + ball.r;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < rr * rr && ball.bossCool <= 0){
+        ball.bossCool = 0.25;
+        const d = Math.sqrt(d2) || 0.01;
+        const nx = dx / d, ny = dy / d;
+        ball.x = bp.x + nx * (rr + 1);
+        ball.y = bp.y + ny * (rr + 1);
+        reflect(ball, nx, ny, 1.0, 380);
+        ball.vx += nx * 160; ball.vy += ny * 160 + 60;
+        emit('bossHit', { x: ball.x, y: ball.y });
+      }
+    }
+
     // funnel catch
     if (funnel){
       const dx = ball.x - funnel.x, dy = ball.y - funnel.y;
@@ -245,6 +265,23 @@ export function stepBall(ball, pegs, bumpers, funnel, dt, sink, opts = {}){
       ball.y = bp.y + ny * (rr + 0.5);
       reflect(ball, nx, ny, REST_BUMPER, 420);
       sink('bumper', { x: bp.x, y: bp.y, type: bp.type });
+    }
+    const lb = opts.boss;
+    if (lb && lb.alive){
+      ball.bossCool = Math.max(0, (ball.bossCool || 0) - h);
+      const dx = ball.x - lb.x, dy = ball.y - lb.y;
+      const rr = lb.r + ball.r;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < rr * rr && ball.bossCool <= 0){
+        ball.bossCool = 0.25;
+        const d = Math.sqrt(d2) || 0.01;
+        const nx = dx / d, ny = dy / d;
+        ball.x = lb.x + nx * (rr + 1);
+        ball.y = lb.y + ny * (rr + 1);
+        reflect(ball, nx, ny, 1.0, 380);
+        ball.vx += nx * 160; ball.vy += ny * 160 + 60;
+        sink('bossHit', { x: ball.x, y: ball.y });
+      }
     }
     if (funnel){
       const dx = ball.x - funnel.x, dy = ball.y - funnel.y;

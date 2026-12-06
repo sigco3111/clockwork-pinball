@@ -8,7 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=23';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=24';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
@@ -403,11 +403,80 @@ export function createScene(canvas){
     funnelGlow = glow;
   }
 
+  // ---- boss: giant anglerfish (procedural; no anglerfish model exists in our asset catalog) ----
+  let bossMesh = null; // { grp, bodyMat, bulb, bulbGlow, lureLight, tail, eye, dying }
+  function makeBoss(b){
+    const grp = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x14252e, roughness: 0.5, metalness: 0.2, envMapIntensity: 0.7 });
+    const body = new THREE.Mesh(new THREE.SphereGeometry(80, 28, 20), bodyMat);
+    body.scale.set(1.22, 0.85, 0.5);
+    grp.add(body);
+    // gaping mouth: dark disc + ring of needle teeth
+    const mouth = new THREE.Mesh(new THREE.CircleGeometry(44, 24),
+      new THREE.MeshBasicMaterial({ color: 0x02080c }));
+    mouth.position.set(-58, 20, 26);
+    grp.add(mouth);
+    const toothMat = new THREE.MeshBasicMaterial({ color: 0xd8f2ff });
+    for (let i = 0; i < 11; i++){
+      const a = (i / 11) * Math.PI * 2;
+      const tooth = new THREE.Mesh(new THREE.ConeGeometry(2.6, 15, 6), toothMat);
+      tooth.position.set(-58 + Math.cos(a) * 42, 20 + Math.sin(a) * 42, 28);
+      tooth.rotation.z = a + Math.PI / 2; // point inward
+      grp.add(tooth);
+    }
+    // glowing eye
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(6.5, 12, 10),
+      new THREE.MeshStandardMaterial({ color: 0xffd66b, emissive: 0xffd66b, emissiveIntensity: 2.2 }));
+    eye.position.set(-28, -22, 30);
+    grp.add(eye);
+    // lure: curved stalk + glowing bulb + real light
+    const stalkCurve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(-6, -64, 6), new THREE.Vector3(-46, -108, 6), new THREE.Vector3(-78, -72, 10));
+    const stalk = new THREE.Mesh(new THREE.TubeGeometry(stalkCurve, 12, 2.4, 6), bodyMat);
+    grp.add(stalk);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(9, 14, 12),
+      new THREE.MeshBasicMaterial({ color: 0xaef7ff }));
+    bulb.position.set(-78, -72, 10);
+    const bulbGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x9df2ff, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+    bulbGlow.scale.set(90, 90, 1);
+    bulbGlow.position.copy(bulb.position);
+    const lureLight = new THREE.PointLight(0x6ff2e2, 320, 380, 1.7);
+    lureLight.position.set(-78, -72, 40);
+    grp.add(bulb, bulbGlow, lureLight);
+    // fins + tail
+    const finMat = bodyMat;
+    const finTop = new THREE.Mesh(new THREE.ConeGeometry(16, 42, 4), finMat);
+    finTop.position.set(8, -66, 0); finTop.rotation.z = -0.4; finTop.scale.z = 0.35;
+    const finBot = new THREE.Mesh(new THREE.ConeGeometry(13, 34, 4), finMat);
+    finBot.position.set(16, 62, 0); finBot.rotation.z = Math.PI + 0.4; finBot.scale.z = 0.35;
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(26, 56, 4), finMat);
+    tail.position.set(104, 0, 0); tail.rotation.z = -Math.PI / 2; tail.scale.z = 0.3;
+    grp.add(finTop, finBot, tail);
+    grp.position.set(b.x, b.y, 0);
+    stageGroup.add(grp);
+    bossMesh = { grp, bodyMat, bulb, bulbGlow, lureLight, tail, eye, dying: 0, flash: 0, baseY: b.y };
+  }
+  function setBoss(b){
+    if (!bossMesh || !b.alive) return;
+    bossMesh.grp.position.x = b.x;
+    if (!bossMesh.dying) bossMesh.grp.position.y = b.y;
+    bossMesh.baseY = b.y;
+  }
+  function bossPulse(x, y){
+    if (!bossMesh) return;
+    bossMesh.flash = 1;
+  }
+  function bossDie(){
+    if (!bossMesh) return;
+    bossMesh.dying = 0.0001;
+  }
+
   function setStage(data){
     clearStage();
     data.pegs.forEach(makePeg);
     data.bumpers.forEach(makeBumper);
     if (data.funnel) makeFunnel(data.funnel);
+    if (data.boss) makeBoss(data.boss);
     setTheme(data.theme);
   }
 
@@ -416,6 +485,7 @@ export function createScene(canvas){
     pegMeshes = new Map();
     bumperMeshes = [];
     funnelMesh = null; funnelGlow = null;
+    bossMesh = null;
   }
 
   function setTheme(i){
@@ -762,6 +832,34 @@ export function createScene(canvas){
       if (up) up.rotation.z = Math.sin(t * 1.4) * 0.12 - 0.1; // breathing shell
       if (funnelGlow) funnelGlow.material.opacity = 0.3 + Math.sin(t * 2.4) * 0.12;
     }
+    // boss animation
+    if (bossMesh){
+      const bm = bossMesh;
+      bm.flash = Math.max(0, bm.flash - dt * 5);
+      bm.bodyMat.emissive.setHex(0xaef7ff);
+      bm.bodyMat.emissiveIntensity = bm.flash * 0.9;
+      bm.tail.rotation.y = Math.sin(t * 2.6) * 0.5;
+      const pulse = 0.75 + Math.sin(t * 3.1) * 0.25;
+      bm.bulb.scale.setScalar(1 + Math.sin(t * 3.1) * 0.15);
+      bm.bulbGlow.material.opacity = 0.55 + pulse * 0.35;
+      bm.lureLight.intensity = 240 + pulse * 160;
+      bm.eye.material.emissiveIntensity = 1.8 + Math.sin(t * 1.7) * 0.5;
+      if (bm.dying){
+        bm.dying += dt;
+        const k = Math.min(1, bm.dying / 1.4);
+        bm.grp.position.y = bm.baseY + k * k * 200;
+        bm.grp.rotation.z = k * 0.7;
+        bm.bodyMat.transparent = true;
+        bm.bodyMat.opacity = 1 - k;
+        bm.bodyMat.emissiveIntensity = (1 - k) * 2.0;
+        bm.lureLight.intensity = (1 - k) * 500;
+        bm.bulbGlow.material.opacity = (1 - k) * 0.9;
+        if (k >= 1){
+          stageGroup.remove(bm.grp);
+          bossMesh = null;
+        }
+      }
+    }
     // muzzle flash decay (1-2 frames)
     if (muzzleT > 0){
       muzzleT -= dt;
@@ -858,5 +956,6 @@ export function createScene(canvas){
   return {
     setStage, clearStage, setTheme, lightPeg, setBall, setExtraBalls, hideBallLight, setAim, setAimTarget,
     burst, shardBurst, shockwave, bumperPulseAt, addTrauma, muzzleFlash, setHeat, update, resize, FX, debug, clearTrail, crackPeg, lightning,
+    setBoss, bossPulse, bossDie,
   };
 }

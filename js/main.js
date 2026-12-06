@@ -1,9 +1,9 @@
 // main.js — Clockwork Pinball game orchestration.
-import { generateStage, PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=23';
-import { makeBall, stepBall, simulateShot } from './physics.js?v=23';
-import { createScene } from './scene.js?v=23';
-import * as SND from './audio.js?v=23';
-import { t, getLang, toggleLang } from './i18n.js?v=23';
+import { generateStage, PEG_STYLE, BOARD_W, BOARD_H, bossAt } from './gen.js?v=24';
+import { makeBall, stepBall, simulateShot } from './physics.js?v=24';
+import { createScene } from './scene.js?v=24';
+import * as SND from './audio.js?v=24';
+import { t, getLang, toggleLang } from './i18n.js?v=24';
 
 const qs = new URLSearchParams(location.search);
 const AUTOPLAY = qs.get('autoplay') === '1';
@@ -104,6 +104,7 @@ function newStage(n){
   G.stageNum = n;
   G.stageData = generateStage(G.seed, n);
   S.setStage(G.stageData);
+  if (G.stageData.boss) toast(t('bossAppear'));
   G.state = 'aim';
   G.aimAngle = Math.PI / 2;
   updateAimTarget();
@@ -243,6 +244,24 @@ function scorePegHit(e){
   if (e.kind === 'crit'){ G.hitstop = Math.max(G.hitstop, 0.05); S.addTrauma(0.3); }
   popup(e.x, e.y - 18, '+' + fmt(gain), e.kind === 'crit' ? 'crit' : '');
   if (G.combo > 1 && G.combo % 5 === 0) toast(t('combo') + ' ' + G.combo);
+  // boss: last weak point down = kill
+  if (e.kind === 'weak' && G.stageData.boss && G.stageData.boss.alive){
+    const anyLeft = G.stageData.pegs.some(p => p.kind === 'weak' && !p.lit);
+    if (!anyLeft){
+      G.stageData.boss.alive = false;
+      const bonus = 2000 * G.mult;
+      G.score += bonus;
+      G.shotScore += bonus;
+      toast(t('bossDown'));
+      S.bossDie();
+      S.burst(G.stageData.boss.x, G.stageData.boss.y, 0xaef7ff, 40, 520);
+      S.shockwave(G.stageData.boss.x, G.stageData.boss.y, 0xaef7ff, 220);
+      S.addTrauma(0.7);
+      G.hitstop = Math.max(G.hitstop, 0.1);
+      SND.bombSnd();
+      popup(G.stageData.boss.x, G.stageData.boss.y, '+' + fmt(bonus), 'crit');
+    }
+  }
   if (!e.chained && G.upg.volt > 0){
     G.pegCount++;
     const interval = Math.max(2, 5 - G.upg.volt);
@@ -331,6 +350,16 @@ function sink(type, e){
     G.hitstop = Math.max(G.hitstop, 0.07);
     SND.bombSnd();
     maybeSplit(e.x, e.y);
+  } else if (type === 'bossHit'){
+    const gain = Math.round(150 * G.mult * (G.crit ? 2 : 1));
+    G.score += gain;
+    G.shotScore += gain;
+    S.bossPulse(e.x, e.y);
+    S.burst(e.x, e.y, 0xaef7ff, 8, 220);
+    S.addTrauma(0.18);
+    SND.crackSnd();
+    popup(e.x, e.y - 20, '+' + fmt(gain), '');
+    hud();
   } else if (type === 'wind'){
     S.burst(e.x, e.y, 0x3fd9c0, 4, 120);
     SND.windSnd();
@@ -447,6 +476,14 @@ function frame(now){
   if (G.slowmo > 0){ G.slowmo -= rawDt; dt *= 0.3; }
   elapsed += dt;
   if (!G.paused){
+    // boss drift runs during aim + flight so it feels alive
+    const bs = G.stageData && G.stageData.boss;
+    if (bs && bs.alive && (G.state === 'aim' || G.state === 'fly')){
+      bs.t += dt;
+      const bp = bossAt(bs);
+      bs.x = bp.x; bs.y = bp.y;
+      S.setBoss(bs);
+    }
     if (G.state === 'aim'){
       S.setAim(LAUNCH_X, LAUNCH_Y, G.aimAngle, 190);
     }
@@ -457,7 +494,7 @@ function frame(now){
         G.flyTime += dt;
         if (G.flyTime > 20){ for (const b of G.live) sink('drain', { x: b.x }); G.live = []; }
         for (let i = G.live.length - 1; i >= 0; i--){
-          const alive = stepBall(G.live[i], G.stageData.pegs, G.stageData.bumpers, G.stageData.funnel, dt, sink, { pierce: G.upg.pierce > 0 });
+          const alive = stepBall(G.live[i], G.stageData.pegs, G.stageData.bumpers, G.stageData.funnel, dt, sink, { pierce: G.upg.pierce > 0, boss: G.stageData.boss });
           if (!alive) G.live.splice(i, 1);
         }
         if (G.live.length === 0){
@@ -494,7 +531,7 @@ function aimBest(){
     const ang = deg * Math.PI / 180;
     const clones = G.stageData.pegs.map(p => ({ ...p }));
     const ball = makeBall(LAUNCH_X, LAUNCH_Y, Math.cos(ang) * 1000, Math.sin(ang) * 1000);
-    const ev = simulateShot(ball, clones, G.stageData.bumpers, G.stageData.funnel, { maxT: 12 });
+    const ev = simulateShot(ball, clones, G.stageData.bumpers, G.stageData.funnel, { maxT: 12, boss: G.stageData.boss });
     const hits = ev.filter(e => e.t === 'peg').length;
     const caught = ev.some(e => e.t === 'catch') ? 3 : 0;
     if (hits + caught > bestHits){ bestHits = hits + caught; bestAngle = ang; }
