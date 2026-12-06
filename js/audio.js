@@ -44,6 +44,8 @@ export function pegPing(combo){
 }
 export function launchSnd(){ play([0.7, 0.05, 320, 0.01, 0.12, 0.3, 1, 1.6, 4, 0, 0, 0, 0, 0, 0, 0, 0.5, 0]); }
 export function bumperSnd(){ play([0.8, 0.05, 180, 0, 0.1, 0.3, 0, 0.8, 6, 0, 0, 0, 0.3, 0, 0, 0, 0.45, 0]); } // jelly wobble
+export function crackSnd(){ play([0.5, 0.08, 480, 0.005, 0.04, 0.08, 2, 1.6, 2, 0, 0, 0, 0, 0.6, 0, 0, 0, 0.3, 0]); } // stone crack tick
+export function zapSnd(){ play([0.7, 0.1, 1600, 0.005, 0.07, 0.18, 1, 0.8, -6, 0, 0, 0, 0, 0.6, 0, 0.3, 0, 0.4, 0]); } // electric discharge
 export function bombSnd(){ play([1.2, 0.05, 90, 0, 0.25, 0.5, 4, 1.8, 2, 3, 0, 0, 0, 0.4, 6, 0, 0.6, 0]); }
 export function windSnd(){ play([0.2, 0.04, 900, 0, 0.15, 0.4, 0, 0.4, 10, 0, 0, 0, 0, 0, 0, 0, 0.25, 0]); } // current whoosh
 export function catchJingle(){

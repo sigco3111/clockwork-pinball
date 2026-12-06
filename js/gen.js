@@ -1,5 +1,5 @@
 // gen.js — seeded stage composition. Same (seed, stage) => same layout.
-import { hash32, mulberry32, pick, irand, frand } from './rng.js?v=19';
+import { hash32, mulberry32, pick, irand, frand } from './rng.js?v=20';
 
 export const BOARD_W = 540;
 export const BOARD_H = 960;
@@ -8,12 +8,12 @@ const PEG_R = 14, MIN_GAP = 40;
 
 export const KINDS = ['bronze', 'crit', 'mult', 'bomb', 'wind', 'prism'];
 export const PEG_STYLE = {
-  bronze: { score: 100, color: 0x59f2d8 }, // bioluminescent anemone
-  crit:   { score: 200, color: 0xffd66b }, // anglerfish lure
-  mult:   { score: 150, color: 0xff5544 }, // red plankton bloom
-  bomb:   { score: 150, color: 0xff8a3c }, // hydrothermal vent
-  wind:   { score: 150, color: 0x6bb8ff }, // deep current
-  prism:  { score: 120, color: 0xf2ead8 }, // pearl shard
+  bronze: { score: 100, color: 0x59f2d8, hp: 1 }, // bioluminescent anemone
+  crit:   { score: 200, color: 0xffd66b, hp: 1 }, // anglerfish lure
+  mult:   { score: 150, color: 0xff5544, hp: 2 }, // red plankton bloom — 2 hits
+  bomb:   { score: 150, color: 0xff8a3c, hp: 1 }, // hydrothermal vent
+  wind:   { score: 150, color: 0x6bb8ff, hp: 1 }, // deep current
+  prism:  { score: 120, color: 0xf2ead8, hp: 3 }, // pearl shard — 3 hits
 };
 const ARCHETYPES = ['ring', 'funnel', 'twin', 'wave', 'scatter', 'fortress'];
 
@@ -166,7 +166,7 @@ export function generateStage(seedStr, stage){
   BUILDERS[arche](rng, points);
   const kinds = assignKinds(rng, points, stage);
   const pegs = points.map((p, i) => ({
-    id: `s${stage}p${i}`, x: p.x, y: p.y, r: PEG_R, kind: kinds[i], lit: false,
+    id: `s${stage}p${i}`, x: p.x, y: p.y, r: PEG_R, kind: kinds[i], lit: false, hp: PEG_STYLE[kinds[i]].hp,
   }));
   const bumpers = placeBumpers(rng, points);
   const hasFunnel = stage % 3 === 0;

@@ -1,9 +1,9 @@
 // main.js — Clockwork Pinball game orchestration.
-import { generateStage, PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=19';
-import { makeBall, stepBall, simulateShot } from './physics.js?v=19';
-import { createScene } from './scene.js?v=19';
-import * as SND from './audio.js?v=19';
-import { t, getLang, toggleLang } from './i18n.js?v=19';
+import { generateStage, PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=20';
+import { makeBall, stepBall, simulateShot } from './physics.js?v=20';
+import { createScene } from './scene.js?v=20';
+import * as SND from './audio.js?v=20';
+import { t, getLang, toggleLang } from './i18n.js?v=20';
 
 const qs = new URLSearchParams(location.search);
 const AUTOPLAY = qs.get('autoplay') === '1';
@@ -41,6 +41,7 @@ const G = {
   aimAngle: Math.PI / 2,
   combo: 0, mult: 1, crit: false, shotScore: 0, maxCombo: 0,
   flyTime: 0,
+  jellyCharge: 0,
   hitstop: 0,
   slowmo: 0,
   paused: false,
@@ -190,30 +191,75 @@ function saveBest(){
 const row = (k, v) => `<div class="srow"><span>${k}</span><b>${v}</b></div>`;
 
 // live physics sink: FX + scoring per event
+function scorePegHit(e){
+  G.combo++;
+  G.maxCombo = Math.max(G.maxCombo, G.combo);
+  let gain = PEG_STYLE[e.kind].score * G.mult * (G.crit ? 2 : 1);
+  if (e.kind === 'mult') G.mult = Math.min(G.mult + 1, 6);
+  if (e.kind === 'crit') G.crit = true;
+  G.score += gain;
+  G.shotScore += gain;
+  S.lightPeg(e.id);
+  S.burst(e.x, e.y, PEG_STYLE[e.kind].color, 12, 240);
+  S.shardBurst(e.x, e.y, PEG_STYLE[e.kind].color, e.kind === 'bronze' ? 4 : 9);
+  SND.pegPing(G.combo);
+  S.setHeat(Math.min(G.combo / 15, 1));
+  if (e.kind === 'crit'){ G.hitstop = Math.max(G.hitstop, 0.05); S.addTrauma(0.3); }
+  popup(e.x, e.y - 18, '+' + fmt(gain), e.kind === 'crit' ? 'crit' : '');
+  if (G.combo > 1 && G.combo % 5 === 0) toast(t('combo') + ' ' + G.combo);
+  hud();
+}
+
+// jellyfish discharge: chain lightning arcs to the nearest unlit pegs
+function chainLightning(x, y){
+  const targets = G.stageData.pegs.filter(p => !p.lit)
+    .map(p => ({ p, d: (p.x - x) ** 2 + (p.y - y) ** 2 }))
+    .sort((a, b) => a.d - b.d).slice(0, 5);
+  if (!targets.length) return;
+  toast(t('discharge'));
+  S.shockwave(x, y, 0x9fd8ff, 170);
+  S.addTrauma(0.4);
+  G.hitstop = Math.max(G.hitstop, 0.06);
+  SND.zapSnd();
+  let cx = x, cy = y;
+  for (const { p } of targets){
+    S.lightning(cx, cy, p.x, p.y);
+    cx = p.x; cy = p.y;
+    p.hp = 0; p.lit = true;
+    scorePegHit({ id: p.id, x: p.x, y: p.y, kind: p.kind, chained: true });
+  }
+}
+
 function sink(type, e){
   const d = G.stageData;
   if (type === 'peg'){
-    G.combo++;
-    G.maxCombo = Math.max(G.maxCombo, G.combo);
-    let gain = PEG_STYLE[e.kind].score * G.mult * (G.crit ? 2 : 1);
-    if (e.kind === 'mult') G.mult = Math.min(G.mult + 1, 6);
-    if (e.kind === 'crit') G.crit = true;
+    scorePegHit(e);
+  } else if (type === 'crack'){
+    const gain = Math.round(40 * G.mult * (G.crit ? 2 : 1));
     G.score += gain;
     G.shotScore += gain;
-    S.lightPeg(e.id);
-    S.burst(e.x, e.y, PEG_STYLE[e.kind].color, 12, 240);
-    S.shardBurst(e.x, e.y, PEG_STYLE[e.kind].color, e.kind === 'bronze' ? 4 : 9);
-    SND.pegPing(G.combo);
-    S.setHeat(Math.min(G.combo / 15, 1));
-    if (e.kind === 'crit'){ G.hitstop = Math.max(G.hitstop, 0.05); S.addTrauma(0.3); }
-    popup(e.x, e.y - 18, '+' + fmt(gain), e.kind === 'crit' ? 'crit' : '');
-    if (G.combo > 1 && G.combo % 5 === 0) toast(t('combo') + ' ' + G.combo);
+    S.crackPeg(e.id);
+    S.burst(e.x, e.y, PEG_STYLE[e.kind].color, 5, 140);
+    SND.crackSnd();
+    popup(e.x, e.y - 14, '+' + fmt(gain), '');
     hud();
   } else if (type === 'bumper'){
     S.bumperPulseAt(e.x, e.y);
     S.burst(e.x, e.y, 0x59f2d8, 8, 200);
     S.addTrauma(0.1);
     SND.bumperSnd();
+    const gain = Math.round(250 * G.mult * (G.crit ? 2 : 1));
+    G.score += gain;
+    G.shotScore += gain;
+    popup(e.x, e.y - 34, '+' + fmt(gain), '');
+    G.jellyCharge++;
+    if (G.jellyCharge >= 3){
+      G.jellyCharge = 0;
+      chainLightning(e.x, e.y);
+    } else {
+      toast(t('jellyCharge') + ' ' + G.jellyCharge + '/3');
+    }
+    hud();
   } else if (type === 'bomb'){
     S.burst(e.x, e.y, 0xff8a3c, 30, 420);
     S.shardBurst(e.x, e.y, 0xff8a3c, 16);

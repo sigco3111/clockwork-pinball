@@ -8,7 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=19';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=20';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
@@ -346,6 +346,7 @@ export function createScene(canvas){
       transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     });
     const bell = new THREE.Mesh(new THREE.SphereGeometry(R, 48, 28, 0, Math.PI * 2, 0, Math.PI * 0.62), bellMat);
+    bell.rotation.x = Math.PI; // dome arches up; the rim plane no longer reads as a flat cut
     bell.frustumCulled = false;
     grp.add(bell);
     const core = new THREE.Mesh(new THREE.SphereGeometry(9, 16, 12),
@@ -425,9 +426,37 @@ export function createScene(canvas){
     bgLayers.forEach(c => c.material.color.setHex(theme.rim));
   }
 
+  function crackPeg(id){
+    const rec = pegMeshes.get(id);
+    if (!rec || rec.state === 'lit' || rec.state === 'gone') return;
+    rec.state = 'cracked';
+    rec.gem.material.emissiveIntensity = 0.9;
+    if (FX.flash){ rec.glow.material.opacity = 0.4; rec.glow.scale.set(44, 44, 1); }
+  }
+
+  // chain-lightning bolt: jagged additive polyline that fades fast
+  const bolts = [];
+  function lightning(x1, y1, x2, y2){
+    const segs = 7;
+    const dx = x2 - x1, dy = y2 - y1;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+    const pts = [];
+    for (let i = 0; i <= segs; i++){
+      const k = i / segs;
+      const off = (i === 0 || i === segs) ? 0 : (Math.random() - 0.5) * len * 0.16;
+      pts.push(new THREE.Vector3(x1 + dx * k + nx * off, y1 + dy * k + ny * off, 4));
+    }
+    const m = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.frustumCulled = false;
+    scene.add(m);
+    bolts.push({ m, t: 0 });
+  }
+
   function lightPeg(id){
     const rec = pegMeshes.get(id);
-    if (!rec || rec.state !== 'idle') return;
+    if (!rec || rec.state === 'lit' || rec.state === 'gone') return;
     rec.state = 'lit';
     rec.fade = 0;
     rec.gem.material.emissiveIntensity = 3.2;
@@ -666,6 +695,11 @@ export function createScene(canvas){
     }
 
     for (const rec of pegMeshes.values()){
+      if (rec.state === 'cracked'){
+        rec.gem.material.emissiveIntensity = 0.9 + Math.sin(t * 3 + rec.pulse) * 0.15;
+        rec.glow.material.opacity = Math.max(0, rec.glow.material.opacity - dt * 1.5);
+        continue;
+      }
       if (rec.state === 'idle'){
         // breathing gem pulse on aim target
         if (rec.group && rec.gem){
@@ -763,6 +797,13 @@ export function createScene(canvas){
       shardMesh.setMatrixAt(i, dummy.matrix);
     }
     shardMesh.instanceMatrix.needsUpdate = true;
+    // lightning bolts
+    for (let i = bolts.length - 1; i >= 0; i--){
+      const b = bolts[i];
+      b.t += dt * 3.2;
+      b.m.material.opacity = Math.max(0, 0.95 * (1 - b.t));
+      if (b.t >= 1){ scene.remove(b.m); b.m.geometry.dispose(); bolts.splice(i, 1); }
+    }
     // shockwaves
     for (let i = waves.length - 1; i >= 0; i--){
       const w = waves[i];
@@ -792,6 +833,6 @@ export function createScene(canvas){
   }
   return {
     setStage, clearStage, setTheme, lightPeg, setBall, hideBallLight, setAim, setAimTarget,
-    burst, shardBurst, shockwave, bumperPulseAt, addTrauma, muzzleFlash, setHeat, update, resize, FX, debug, clearTrail,
+    burst, shardBurst, shockwave, bumperPulseAt, addTrauma, muzzleFlash, setHeat, update, resize, FX, debug, clearTrail, crackPeg, lightning,
   };
 }

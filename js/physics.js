@@ -1,6 +1,6 @@
 // physics.js — ball vs pegs/bumpers/walls/funnel. Pure logic, no rendering.
 // Board coords: x right, y down, 540x960. Ball launches from top center downward.
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=19';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=20';
 
 const GRAV = 1500;          // px/s^2
 const REST_PEG = 0.92;      // peg restitution
@@ -101,6 +101,13 @@ export function simulateShot(ball, pegs, bumpers, funnel, opts = {}){
       ball.x = p.x + nx * (rr + 0.5);
       ball.y = p.y + ny * (rr + 0.5);
       reflect(ball, nx, ny, REST_PEG, 130);
+      p.hp = (p.hp ?? 1) - 1;
+      if (p.hp > 0){
+        // armored: crack, extra kick, stays on board
+        ball.vx += nx * 140; ball.vy += ny * 140;
+        emit('crack', { id: p.id, x: p.x, y: p.y, kind: p.kind, hp: p.hp });
+        continue;
+      }
       p.lit = true;
       combo++;
       let gain = Math.round(PEG_STYLE[p.kind].score * mult * (crit ? 2 : 1));
@@ -197,6 +204,12 @@ export function stepBall(ball, pegs, bumpers, funnel, dt, sink){
       ball.x = p.x + nx * (rr + 0.5);
       ball.y = p.y + ny * (rr + 0.5);
       reflect(ball, nx, ny, REST_PEG, 130);
+      p.hp = (p.hp ?? 1) - 1;
+      if (p.hp > 0){
+        ball.vx += nx * 140; ball.vy += ny * 140;
+        sink('crack', { id: p.id, x: p.x, y: p.y, kind: p.kind, hp: p.hp });
+        continue;
+      }
       p.lit = true;
       sink('peg', { id: p.id, x: p.x, y: p.y, kind: p.kind });
       if (p.kind === 'bomb'){
