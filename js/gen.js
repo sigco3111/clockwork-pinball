@@ -1,5 +1,5 @@
 // gen.js — seeded stage composition. Same (seed, stage) => same layout.
-import { hash32, mulberry32, pick, irand, frand } from './rng.js?v=17';
+import { hash32, mulberry32, pick, irand, frand } from './rng.js?v=18';
 
 export const BOARD_W = 540;
 export const BOARD_H = 960;

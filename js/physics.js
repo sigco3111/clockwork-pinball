@@ -1,6 +1,6 @@
 // physics.js — ball vs pegs/bumpers/walls/funnel. Pure logic, no rendering.
 // Board coords: x right, y down, 540x960. Ball launches from top center downward.
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=17';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=18';
 
 const GRAV = 1500;          // px/s^2
 const REST_PEG = 0.92;      // peg restitution
