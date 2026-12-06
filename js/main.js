@@ -1,0 +1,325 @@
+// main.js — Clockwork Pinball game orchestration.
+import { generateStage, PEG_STYLE, BOARD_W, BOARD_H } from './gen.js';
+import { makeBall, stepBall } from './physics.js';
+import { createScene } from './scene.js';
+import * as SND from './audio.js';
+import { t, getLang, toggleLang } from './i18n.js';
+
+const qs = new URLSearchParams(location.search);
+const AUTOPLAY = qs.get('autoplay') === '1';
+const TIMESCALE = Math.min(Math.max(parseFloat(qs.get('sim') || '1'), 0.25), 16);
+
+const canvas = document.getElementById('game');
+const el = (id) => document.getElementById(id);
+const ui = {
+  stage: el('hud-stage'), score: el('hud-score'), best: el('hud-best'),
+  balls: el('hud-balls'), seed: el('hud-seed'),
+  title: el('panel-title'), clear: el('panel-clear'), over: el('panel-over'),
+  seedInput: el('seed-input'), startBtn: el('btn-start'), randBtn: el('btn-random'),
+  nextBtn: el('btn-next'), retryBtn: el('btn-retry'),
+  clearStats: el('clear-stats'), overStats: el('over-stats'),
+  muteBtn: el('btn-mute'), langBtn: el('btn-lang'), pauseBtn: el('btn-pause'),
+  popups: el('popups'), toast: el('toast'), loading: el('loading'),
+};
+
+const LAUNCH_X = BOARD_W / 2, LAUNCH_Y = 64;
+const MIN_ANG = Math.PI * 0.14, MAX_ANG = Math.PI * 0.86; // downward cone (y-down coords)
+const START_BALLS = 9, MAX_BALLS = 12;
+const FREE_BALL_SCORE = 20000;
+
+const S = createScene(canvas);
+
+const G = {
+  state: 'title',       // title | aim | fly | clear | over | paused
+  seed: qs.get('seed') || randomSeed(),
+  stageNum: 1,
+  stageData: null,
+  ball: null,
+  score: 0,
+  best: parseInt(localStorage.getItem('cp:best') || '0', 10),
+  balls: START_BALLS,
+  aimAngle: Math.PI / 2,
+  combo: 0, mult: 1, crit: false, shotScore: 0, maxCombo: 0,
+  flyTime: 0,
+  paused: false,
+};
+
+function randomSeed(){
+  const words = ['태엽', '톱니', '구슬', '증기', '황동', '용수철', '추', '바퀴'];
+  return words[Math.floor(Math.random() * words.length)] + '-' + Math.floor(1000 + Math.random() * 9000);
+}
+
+function fmt(n){ return n.toLocaleString('en-US'); }
+
+function applyI18n(){
+  document.querySelectorAll('[data-i18n]').forEach(n => { n.textContent = t(n.dataset.i18n); });
+  ui.langBtn.textContent = t('langBtn');
+  document.documentElement.lang = getLang();
+}
+
+function hud(){
+  ui.stage.textContent = G.stageNum;
+  ui.score.textContent = fmt(G.score);
+  ui.best.textContent = 'BEST ' + fmt(G.best);
+  ui.seed.textContent = 'SEED · ' + G.seed;
+  ui.balls.innerHTML = '';
+  for (let i = 0; i < G.balls; i++){
+    const d = document.createElement('i');
+    ui.balls.appendChild(d);
+  }
+}
+
+function popup(x, y, text, cls){
+  const scale = canvas.clientHeight / BOARD_H;
+  const offX = (canvas.clientWidth - BOARD_W * scale) / 2;
+  const d = document.createElement('div');
+  d.className = 'pop' + (cls ? ' ' + cls : '');
+  d.textContent = text;
+  d.style.left = (offX + x * scale) + 'px';
+  d.style.top = (y * scale) + 'px';
+  ui.popups.appendChild(d);
+  setTimeout(() => d.remove(), 950);
+}
+
+let toastTimer = 0;
+function toast(msg){
+  ui.toast.textContent = msg;
+  ui.toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => ui.toast.classList.remove('show'), 1600);
+}
+
+function showPanel(name){
+  for (const p of [ui.title, ui.clear, ui.over]) p.classList.remove('show');
+  if (name) ui[name].classList.add('show');
+}
+
+function newStage(n){
+  G.stageNum = n;
+  G.stageData = generateStage(G.seed, n);
+  S.setStage(G.stageData);
+  G.state = 'aim';
+  G.aimAngle = Math.PI / 2;
+  hud();
+}
+
+function startGame(seed){
+  G.seed = (seed || '').trim() || randomSeed();
+  G.score = 0;
+  G.balls = START_BALLS;
+  G.maxCombo = 0;
+  showPanel(null);
+  newStage(1);
+}
+
+function launch(){
+  if (G.state !== 'aim' || G.balls <= 0) return;
+  G.balls--;
+  G.combo = 0; G.mult = 1; G.crit = false; G.shotScore = 0; G.flyTime = 0;
+  const speed = 1000;
+  G.ball = makeBall(LAUNCH_X, LAUNCH_Y, Math.cos(G.aimAngle) * speed, Math.sin(G.aimAngle) * speed);
+  G.state = 'fly';
+  S.setAim(0, 0, null);
+  SND.launchSnd();
+  hud();
+}
+
+function endShot(kind){
+  S.setBall(0, 0, false);
+  S.hideBallLight();
+  G.ball = null;
+  const left = G.stageData.pegs.filter(p => !p.lit).length;
+  if (G.shotScore >= FREE_BALL_SCORE && kind !== 'catch' && G.balls < MAX_BALLS){
+    G.balls++;
+    toast(t('freeBall'));
+  }
+  if (left === 0){
+    stageClear();
+    return;
+  }
+  if (G.balls <= 0){
+    gameOver();
+    return;
+  }
+  G.state = 'aim';
+  hud();
+}
+
+function stageClear(){
+  G.state = 'clear';
+  SND.clearFanfare();
+  const stageBonus = G.stageNum * 1000;
+  const ballBonus = G.balls * 500;
+  G.score += stageBonus + ballBonus;
+  saveBest();
+  ui.clearStats.innerHTML =
+    row(t('stage') + ' ' + G.stageNum, '+' + fmt(stageBonus)) +
+    row(t('balls') + ' × 500', '+' + fmt(ballBonus)) +
+    row(t('combo'), G.maxCombo) +
+    row(t('score'), fmt(G.score));
+  showPanel('clear');
+  hud();
+}
+
+function gameOver(){
+  G.state = 'over';
+  SND.gameOverSnd();
+  const isBest = saveBest();
+  ui.overStats.innerHTML =
+    row(t('finalScore'), fmt(G.score)) +
+    row(t('reachStage'), G.stageNum) +
+    (isBest ? `<div class="newbest">${t('newBest')}</div>` : '');
+  showPanel('over');
+  hud();
+}
+
+function saveBest(){
+  if (G.score > G.best){
+    G.best = G.score;
+    localStorage.setItem('cp:best', String(G.best));
+    return true;
+  }
+  return false;
+}
+
+const row = (k, v) => `<div class="srow"><span>${k}</span><b>${v}</b></div>`;
+
+// live physics sink: FX + scoring per event
+function sink(type, e){
+  const d = G.stageData;
+  if (type === 'peg'){
+    G.combo++;
+    G.maxCombo = Math.max(G.maxCombo, G.combo);
+    let gain = PEG_STYLE[e.kind].score * G.mult * (G.crit ? 2 : 1);
+    if (e.kind === 'mult') G.mult = Math.min(G.mult + 1, 6);
+    if (e.kind === 'crit') G.crit = true;
+    G.score += gain;
+    G.shotScore += gain;
+    S.lightPeg(e.id);
+    S.burst(e.x, e.y, PEG_STYLE[e.kind].color, 12, 240);
+    SND.pegPing(G.combo);
+    popup(e.x, e.y - 18, '+' + fmt(gain), e.kind === 'crit' ? 'crit' : '');
+    if (G.combo > 1 && G.combo % 5 === 0) toast(t('combo') + ' ' + G.combo);
+    hud();
+  } else if (type === 'bumper'){
+    S.bumperPulseAt(e.x, e.y);
+    S.burst(e.x, e.y, 0xe8b64c, 8, 200);
+    SND.bumperSnd();
+  } else if (type === 'bomb'){
+    S.burst(e.x, e.y, 0xb46bff, 30, 420);
+    SND.bombSnd();
+  } else if (type === 'wind'){
+    S.burst(e.x, e.y, 0x3fd9c0, 4, 120);
+    SND.windSnd();
+  } else if (type === 'funnelIn'){
+    SND.catchJingle();
+    toast(t('funnelCatch'));
+  } else if (type === 'catch'){
+    if (G.balls < MAX_BALLS) G.balls++;
+    toast(t('freeBall'));
+    endShot('catch');
+  } else if (type === 'drain'){
+    SND.drainSnd();
+    endShot('drain');
+  }
+}
+
+// input
+function pointerAngle(ev){
+  const rect = canvas.getBoundingClientRect();
+  const scale = rect.height / BOARD_H;
+  const offX = (rect.width - BOARD_W * scale) / 2;
+  const bx = (ev.clientX - rect.left - offX) / scale;
+  const by = (ev.clientY - rect.top) / scale;
+  let a = Math.atan2(by - LAUNCH_Y, bx - LAUNCH_X);
+  if (a < 0) a = by < LAUNCH_Y ? MIN_ANG : a; // above launcher: clamp
+  return Math.max(MIN_ANG, Math.min(MAX_ANG, a));
+}
+
+canvas.addEventListener('pointermove', (ev) => {
+  if (G.state !== 'aim') return;
+  G.aimAngle = pointerAngle(ev);
+});
+canvas.addEventListener('pointerdown', (ev) => {
+  SND.unlock();
+  if (G.state !== 'aim') return;
+  G.aimAngle = pointerAngle(ev);
+});
+canvas.addEventListener('pointerup', (ev) => {
+  if (G.state !== 'aim') return;
+  G.aimAngle = pointerAngle(ev);
+  launch();
+});
+window.addEventListener('keydown', (ev) => {
+  if (ev.key === 'ArrowLeft' && G.state === 'aim') G.aimAngle = Math.max(MIN_ANG, G.aimAngle - 0.06);
+  if (ev.key === 'ArrowRight' && G.state === 'aim') G.aimAngle = Math.min(MAX_ANG, G.aimAngle + 0.06);
+  if ((ev.key === ' ' || ev.key === 'Enter') && G.state === 'aim'){ SND.unlock(); launch(); }
+});
+
+// buttons
+ui.startBtn.addEventListener('click', () => { SND.unlock(); SND.uiClick(); startGame(ui.seedInput.value); });
+ui.randBtn.addEventListener('click', () => { SND.uiClick(); ui.seedInput.value = randomSeed(); });
+ui.nextBtn.addEventListener('click', () => { SND.uiClick(); showPanel(null); newStage(G.stageNum + 1); });
+ui.retryBtn.addEventListener('click', () => { SND.uiClick(); startGame(G.seed); });
+ui.muteBtn.addEventListener('click', () => {
+  const m = SND.toggleMute();
+  ui.muteBtn.textContent = m ? '♪̸' : '♪';
+  ui.muteBtn.classList.toggle('off', m);
+});
+ui.langBtn.addEventListener('click', () => { toggleLang(); applyI18n(); hud(); });
+ui.pauseBtn.addEventListener('click', () => {
+  G.paused = !G.paused;
+  ui.pauseBtn.textContent = G.paused ? '▶' : 'Ⅱ';
+});
+
+// autoplay for verification
+let autoTimer = 0;
+function autoplayStep(dt){
+  if (!AUTOPLAY || G.state !== 'aim') return;
+  autoTimer += dt;
+  if (autoTimer > 0.35){
+    autoTimer = 0;
+    G.aimAngle = MIN_ANG + Math.random() * (MAX_ANG - MIN_ANG);
+    launch();
+  }
+}
+
+// main loop
+let last = performance.now(), elapsed = 0;
+function frame(now){
+  let dt = Math.min((now - last) / 1000, 0.05) * TIMESCALE;
+  last = now;
+  elapsed += dt;
+  if (!G.paused){
+    if (G.state === 'aim'){
+      S.setAim(LAUNCH_X, LAUNCH_Y, G.aimAngle, 190);
+    }
+    if (G.state === 'fly' && G.ball){
+      G.flyTime += dt;
+      const alive = stepBall(G.ball, G.stageData.pegs, G.stageData.bumpers, G.stageData.funnel, dt, sink);
+      if (alive && G.flyTime > 20){ sink('drain', { x: G.ball.x }); }
+      else if (alive && G.ball) S.setBall(G.ball.x, G.ball.y, true);
+    }
+    autoplayStep(dt);
+  }
+  S.update(dt, elapsed);
+  requestAnimationFrame(frame);
+}
+
+// boot
+applyI18n();
+ui.seedInput.value = G.seed;
+ui.seedInput.placeholder = t('seedHint');
+hud();
+ui.loading.classList.add('hide');
+showPanel('title');
+S.setStage(generateStage(G.seed, 1)); // attract-mode backdrop behind title
+requestAnimationFrame(frame);
+
+// verification hooks
+window.__cp = {
+  G, launch,
+  setAimDeg(deg){ G.aimAngle = Math.max(MIN_ANG, Math.min(MAX_ANG, deg * Math.PI / 180)); },
+  start(seed){ startGame(seed); },
+  pegsLeft(){ return G.stageData ? G.stageData.pegs.filter(p => !p.lit).length : -1; },
+};
