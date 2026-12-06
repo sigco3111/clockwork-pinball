@@ -385,7 +385,7 @@ function aimBest(){
 }
 
 window.__cp = {
-  G, launch, FX: S.FX, debug: S.debug, aimBest,
+  G, launch, FX: S.FX, debug: S.debug, aimBest, clearTrail: S.clearTrail,
   setAimDeg(deg){ G.aimAngle = Math.max(MIN_ANG, Math.min(MAX_ANG, deg * Math.PI / 180)); updateAimTarget(); },
   start(seed){ startGame(seed); },
   pegsLeft(){ return G.stageData ? G.stageData.pegs.filter(p => !p.lit).length : -1; },
