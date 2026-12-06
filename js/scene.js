@@ -8,7 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=24';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=25';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
@@ -407,10 +407,14 @@ export function createScene(canvas){
   let bossMesh = null; // { grp, bodyMat, bulb, bulbGlow, lureLight, tail, eye, dying }
   function makeBoss(b){
     const grp = new THREE.Group();
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x14252e, roughness: 0.5, metalness: 0.2, envMapIntensity: 0.7 });
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x27505f, roughness: 0.42, metalness: 0.25, envMapIntensity: 1.1, emissive: 0x0d3038, emissiveIntensity: 0.5 });
     const body = new THREE.Mesh(new THREE.SphereGeometry(80, 28, 20), bodyMat);
     body.scale.set(1.22, 0.85, 0.5);
-    grp.add(body);
+    // silhouette halo so the body separates from the black background
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x2e6a78, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false }));
+    halo.scale.set(300, 240, 1);
+    halo.position.z = -14;
+    grp.add(halo, body);
     // gaping mouth: dark disc + ring of needle teeth
     const mouth = new THREE.Mesh(new THREE.CircleGeometry(44, 24),
       new THREE.MeshBasicMaterial({ color: 0x02080c }));
@@ -440,8 +444,8 @@ export function createScene(canvas){
     const bulbGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x9df2ff, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
     bulbGlow.scale.set(90, 90, 1);
     bulbGlow.position.copy(bulb.position);
-    const lureLight = new THREE.PointLight(0x6ff2e2, 320, 380, 1.7);
-    lureLight.position.set(-78, -72, 40);
+    const lureLight = new THREE.PointLight(0x6ff2e2, 420, 460, 1.6);
+    lureLight.position.set(-60, -50, 70);
     grp.add(bulb, bulbGlow, lureLight);
     // fins + tail
     const finMat = bodyMat;
@@ -836,8 +840,8 @@ export function createScene(canvas){
     if (bossMesh){
       const bm = bossMesh;
       bm.flash = Math.max(0, bm.flash - dt * 5);
-      bm.bodyMat.emissive.setHex(0xaef7ff);
-      bm.bodyMat.emissiveIntensity = bm.flash * 0.9;
+      if (bm.flash > 0){ bm.bodyMat.emissive.setHex(0xaef7ff); bm.bodyMat.emissiveIntensity = 0.5 + bm.flash * 1.2; }
+      else { bm.bodyMat.emissive.setHex(0x0d3038); bm.bodyMat.emissiveIntensity = 0.5; }
       bm.tail.rotation.y = Math.sin(t * 2.6) * 0.5;
       const pulse = 0.75 + Math.sin(t * 3.1) * 0.25;
       bm.bulb.scale.setScalar(1 + Math.sin(t * 3.1) * 0.15);
