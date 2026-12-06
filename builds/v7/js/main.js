@@ -1,9 +1,9 @@
 // main.js — Clockwork Pinball game orchestration.
-import { generateStage, PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=6';
-import { makeBall, stepBall } from './physics.js?v=6';
-import { createScene } from './scene.js?v=6';
-import * as SND from './audio.js?v=6';
-import { t, getLang, toggleLang } from './i18n.js?v=6';
+import { generateStage, PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=7';
+import { makeBall, stepBall, simulateShot } from './physics.js?v=7';
+import { createScene } from './scene.js?v=7';
+import * as SND from './audio.js?v=7';
+import { t, getLang, toggleLang } from './i18n.js?v=7';
 
 const qs = new URLSearchParams(location.search);
 const AUTOPLAY = qs.get('autoplay') === '1';
@@ -315,12 +315,14 @@ ui.pauseBtn.addEventListener('click', () => {
 
 // autoplay for verification
 let autoTimer = 0;
+const SMART = qs.get('smart') === '1';
 function autoplayStep(dt){
   if (!AUTOPLAY || G.state !== 'aim') return;
   autoTimer += dt;
   if (autoTimer > 0.35){
     autoTimer = 0;
-    G.aimAngle = MIN_ANG + Math.random() * (MAX_ANG - MIN_ANG);
+    if (SMART) aimBest();
+    else G.aimAngle = MIN_ANG + Math.random() * (MAX_ANG - MIN_ANG);
     launch();
   }
 }
@@ -364,8 +366,25 @@ S.setStage(generateStage(G.seed, 1)); // attract-mode backdrop behind title
 requestAnimationFrame(frame);
 
 // verification hooks
+// test-only: pick the angle that lights the most pegs (simulated on a cloned state)
+function aimBest(){
+  if (G.state !== 'aim' || !G.stageData) return null;
+  let bestAngle = null, bestHits = -1;
+  for (let deg = 26; deg <= 154; deg += 2){
+    const ang = deg * Math.PI / 180;
+    const clones = G.stageData.pegs.map(p => ({ ...p, lit: false }));
+    const ball = makeBall(LAUNCH_X, LAUNCH_Y, Math.cos(ang) * 1000, Math.sin(ang) * 1000);
+    const ev = simulateShot(ball, clones, G.stageData.bumpers, G.stageData.funnel, { maxT: 12 });
+    const hits = ev.filter(e => e.t === 'peg').length;
+    const caught = ev.some(e => e.t === 'catch') ? 3 : 0;
+    if (hits + caught > bestHits){ bestHits = hits + caught; bestAngle = ang; }
+  }
+  if (bestAngle !== null){ G.aimAngle = bestAngle; updateAimTarget(); }
+  return bestHits;
+}
+
 window.__cp = {
-  G, launch, FX: S.FX, debug: S.debug,
+  G, launch, FX: S.FX, debug: S.debug, aimBest,
   setAimDeg(deg){ G.aimAngle = Math.max(MIN_ANG, Math.min(MAX_ANG, deg * Math.PI / 180)); updateAimTarget(); },
   start(seed){ startGame(seed); },
   pegsLeft(){ return G.stageData ? G.stageData.pegs.filter(p => !p.lit).length : -1; },
