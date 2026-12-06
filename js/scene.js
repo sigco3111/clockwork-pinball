@@ -8,7 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=16';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=17';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
@@ -511,7 +511,8 @@ export function createScene(canvas){
       let dx = pPrev[0] - pNext[0], dy = pPrev[1] - pNext[1];
       const dl = Math.hypot(dx, dy) || 1;
       dx /= dl; dy /= dl;
-      const w = (1 - i / TRAIL_N) * 4.2 + 0.4;
+      const segLen = Math.hypot(p[0] - pNext[0], p[1] - pNext[1]);
+      const w = Math.min((1 - i / TRAIL_N) * 4.2 + 0.4, segLen * 1.1 + 0.5);
       const b = Math.max(0, 1 - i / TRAIL_N);
       const o = i * 6;
       trailPos[o] = p[0] - dy * w; trailPos[o + 1] = p[1] + dx * w; trailPos[o + 2] = 2;
