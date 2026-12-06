@@ -4,10 +4,11 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=14';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=15';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
@@ -99,6 +100,25 @@ export function createScene(canvas){
   const bloom = new UnrealBloomPass(new THREE.Vector2(BOARD_W, BOARD_H), 0.85, 0.55, 0.62);
   composer.addPass(renderPass);
   composer.addPass(bloom);
+  // final grade: gentle contrast S-curve, teal shadows / warm highlights, vignette
+  const gradePass = new ShaderPass({
+    uniforms: { tDiffuse: { value: null } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      uniform sampler2D tDiffuse; varying vec2 vUv;
+      void main(){
+        vec4 c = texture2D(tDiffuse, vUv);
+        vec3 x = c.rgb;
+        x = mix(x, smoothstep(0.0, 1.0, x), 0.35);
+        float lum = dot(x, vec3(0.299, 0.587, 0.114));
+        x += vec3(-0.012, 0.018, 0.030) * (1.0 - lum);
+        x += vec3(0.030, 0.012, -0.010) * lum * lum;
+        float d = distance(vUv, vec2(0.5, 0.5));
+        x *= 1.0 - smoothstep(0.42, 0.88, d) * 0.35;
+        gl_FragColor = vec4(x, c.a);
+      }`,
+  });
+  composer.addPass(gradePass);
 
   function resize(){
     const w = canvas.clientWidth || BOARD_W, h = canvas.clientHeight || BOARD_H;
@@ -162,9 +182,9 @@ export function createScene(canvas){
     bgLayers.push(m);
     return m;
   }
-  addRay(120, 130, -420, 0.16, 1);
-  addRay(330, 200, -430, 0.11, -1);
-  addRay(480, 90, -410, 0.14, 1);
+  addRay(120, 130, -420, 0.24, 1);
+  addRay(330, 200, -430, 0.17, -1);
+  addRay(480, 90, -410, 0.21, 1);
   addSpire(60, 120, 380, -400, 0.5);
   addSpire(470, 150, 470, -410, 0.45);
   addSpire(280, 90, 300, -260, 0.6);
@@ -456,11 +476,18 @@ export function createScene(canvas){
   ballGlow.scale.set(34, 34, 1);
   ballGlow.visible = false;
   scene.add(ballGlow);
-  const TRAIL_N = 18;
-  const trailPos = new Float32Array(TRAIL_N * 3);
+  const TRAIL_N = 24;
+  const trailPos = new Float32Array(TRAIL_N * 2 * 3);
+  const trailCol = new Float32Array(TRAIL_N * 2 * 3);
   const trailGeo = new THREE.BufferGeometry();
   trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3));
-  const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: 0x8af2e0, transparent: true, opacity: 0.5 }));
+  trailGeo.setAttribute('color', new THREE.BufferAttribute(trailCol, 3));
+  {
+    const idx = [];
+    for (let i = 0; i < TRAIL_N - 1; i++){ const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    trailGeo.setIndex(idx);
+  }
+  const trail = new THREE.Mesh(trailGeo, new THREE.MeshBasicMaterial({ color: 0x8af2e0, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, vertexColors: true, side: THREE.DoubleSide }));
   trail.visible = false;
   trail.frustumCulled = false;
   scene.add(trail);
@@ -479,9 +506,20 @@ export function createScene(canvas){
     if (trailPts.length > TRAIL_N) trailPts.pop();
     for (let i = 0; i < TRAIL_N; i++){
       const p = trailPts[Math.min(i, trailPts.length - 1)] || [x, y];
-      trailPos[i * 3] = p[0]; trailPos[i * 3 + 1] = p[1]; trailPos[i * 3 + 2] = 2;
+      const q = trailPts[Math.min(i + 1, trailPts.length - 1)] || p;
+      let dx = p[0] - q[0], dy = p[1] - q[1];
+      const dl = Math.hypot(dx, dy) || 1;
+      dx /= dl; dy /= dl;
+      const w = (1 - i / TRAIL_N) * 4.2 + 0.4;
+      const b = Math.max(0, 1 - i / TRAIL_N);
+      const o = i * 6;
+      trailPos[o] = p[0] - dy * w; trailPos[o + 1] = p[1] + dx * w; trailPos[o + 2] = 2;
+      trailPos[o + 3] = p[0] + dy * w; trailPos[o + 4] = p[1] - dx * w; trailPos[o + 5] = 2;
+      trailCol[o] = b; trailCol[o + 1] = b; trailCol[o + 2] = b;
+      trailCol[o + 3] = b; trailCol[o + 4] = b; trailCol[o + 5] = b;
     }
     trailGeo.attributes.position.needsUpdate = true;
+    trailGeo.attributes.color.needsUpdate = true;
   }
   function hideBallLight(){ ballLight.intensity = 0; }
 

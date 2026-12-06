@@ -32,8 +32,8 @@
   #hud { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
   #hud-tl { position: absolute; top: 10px; left: 12px; font-size: 13px; line-height: 1.5; text-shadow: 0 0 6px #000; }
   #hud-tl small { color: var(--brass-dim); font-size: 10px; letter-spacing: 1px; }
-  #hud-tc { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); text-align: center; }
-  #hud-score { font-size: 30px; color: #b8fff2; text-shadow: 0 0 14px rgba(89,242,216,.5); }
+  #hud-tc { position: absolute; top: 54px; left: 12px; text-align: left; }
+  #hud-score { font-size: 26px; color: #b8fff2; text-shadow: 0 0 14px rgba(89,242,216,.5); }
   #hud-best { font-size: 10px; color: var(--brass-dim); letter-spacing: 2px; }
   #hud-tr { position: absolute; top: 10px; right: 12px; display: flex; gap: 6px; pointer-events: auto; }
   .sq-btn {
@@ -113,7 +113,7 @@
   }
   #loading.hide { display: none; }
 </style>
-<script type="module">import { zzfx, ZZFX } from './js/vendor/zzfx.js?v=14'; window.zzfx = zzfx; window.ZZFX = ZZFX;</script>
+<script type="module">import { zzfx, ZZFX } from './js/vendor/zzfx.js?v=15'; window.zzfx = zzfx; window.ZZFX = ZZFX;</script>
 <script type="importmap">
 {
   "imports": {
@@ -180,6 +180,6 @@
 
   <div id="loading" data-i18n="loading">기어 조립 중…</div>
 </div>
-<script type="module" src="js/main.js?v=14"></script>
+<script type="module" src="js/main.js?v=15"></script>
 </body>
 </html>
