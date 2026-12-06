@@ -8,7 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=31';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=32';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
@@ -574,9 +574,9 @@ export function createScene(canvas){
   function makeVent(v){
     const g = new THREE.Group();
     const col = new THREE.Mesh(new THREE.PlaneGeometry(v.w * 2, BOARD_H - v.y0),
-      new THREE.MeshBasicMaterial({ color: 0xff7a30, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false }));
+      new THREE.MeshBasicMaterial({ color: 0xff7a30, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }));
     col.position.set(v.x, v.y0 + (BOARD_H - v.y0) / 2, -5);
-    const vent = new THREE.Mesh(new THREE.ConeGeometry(26, 34, 8), new THREE.MeshStandardMaterial({ color: 0x2a1a14, roughness: 0.8, emissive: 0xff5a1a, emissiveIntensity: 0.6 }));
+    const vent = new THREE.Mesh(new THREE.ConeGeometry(26, 34, 8), new THREE.MeshStandardMaterial({ color: 0x2a1a14, roughness: 0.8, emissive: 0xff7a2a, emissiveIntensity: 1.6 }));
     vent.position.set(v.x, BOARD_H - 24, 2);
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xff7a30, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
     glow.scale.set(110, 110, 1);
@@ -962,7 +962,7 @@ export function createScene(canvas){
       if (up) up.rotation.z = Math.sin(t * 1.4) * 0.12 - 0.1; // breathing shell
       if (funnelGlow) funnelGlow.material.opacity = 0.3 + Math.sin(t * 2.4) * 0.12;
     }
-    for (const v of ventFx){ v.col.material.opacity = 0.13 + Math.sin(t * 3 + v.col.position.x) * 0.05; v.glow.material.opacity = 0.7 + Math.sin(t * 5) * 0.2; }
+    for (const v of ventFx){ v.col.material.opacity = 0.26 + Math.sin(t * 3 + v.col.position.x) * 0.08; v.glow.material.opacity = 0.7 + Math.sin(t * 5) * 0.2; }
     // boss animation
     if (bossMesh){
       const bm = bossMesh;
