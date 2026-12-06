@@ -1,6 +1,6 @@
 // physics.js — ball vs pegs/bumpers/walls/funnel. Pure logic, no rendering.
 // Board coords: x right, y down, 540x960. Ball launches from top center downward.
-import { PEG_STYLE, BOARD_W, BOARD_H, bossAt } from './gen.js?v=30';
+import { PEG_STYLE, BOARD_W, BOARD_H, bossAt } from './gen.js?v=31';
 
 const GRAV = 1500;          // px/s^2
 const REST_PEG = 0.92;      // peg restitution
@@ -214,9 +214,33 @@ export function stepBall(ball, pegs, bumpers, funnel, dt, sink, opts = {}){
         sink('wind', { x: p.x, y: p.y });
       }
     }
+    if (opts.vents){
+      for (const v of opts.vents){
+        if (ball.y > v.y0 && Math.abs(ball.x - v.x) < v.w){
+          ball.vy -= 2700 * h;
+          ball.vx += (v.x - ball.x) * 2.0 * h;
+          if (!ball.ventT || ball.ventT > 0.12){ ball.ventT = 0; sink('vent', { x: ball.x, y: ball.y }); }
+        }
+      }
+      ball.ventT = (ball.ventT ?? 1) + h;
+    }
     ball.x += ball.vx * h;
     ball.y += ball.vy * h;
     clampSpeed(ball);
+    if (opts.rocks){
+      for (const rk of opts.rocks){
+        const dx = ball.x - rk.x, dy = ball.y - rk.y;
+        const rr = rk.r + ball.r;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < rr * rr){
+          const d = Math.sqrt(d2) || 0.01;
+          const nx = dx / d, ny = dy / d;
+          ball.x = rk.x + nx * (rr + 0.5); ball.y = rk.y + ny * (rr + 0.5);
+          reflect(ball, nx, ny, 0.7, 160);
+          sink('rock', { x: rk.x, y: rk.y });
+        }
+      }
+    }
     if (ball.x < ball.r + 6){ ball.x = ball.r + 6; reflect(ball, 1, 0, REST_WALL, 0); sink('wall', {}); }
     if (ball.x > BOARD_W - ball.r - 6){ ball.x = BOARD_W - ball.r - 6; reflect(ball, -1, 0, REST_WALL, 0); sink('wall', {}); }
     if (ball.y < ball.r + 6){ ball.y = ball.r + 6; reflect(ball, 0, 1, REST_WALL, 0); sink('wall', {}); }

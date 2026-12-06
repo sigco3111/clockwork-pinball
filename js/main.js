@@ -1,9 +1,9 @@
 // main.js — Clockwork Pinball game orchestration.
-import { generateStage, PEG_STYLE, BOARD_W, BOARD_H, bossAt } from './gen.js?v=30';
-import { makeBall, stepBall, simulateShot } from './physics.js?v=30';
-import { createScene } from './scene.js?v=30';
-import * as SND from './audio.js?v=30';
-import { t, getLang, toggleLang } from './i18n.js?v=30';
+import { generateStage, PEG_STYLE, BOARD_W, BOARD_H, bossAt } from './gen.js?v=31';
+import { makeBall, stepBall, simulateShot } from './physics.js?v=31';
+import { createScene } from './scene.js?v=31';
+import * as SND from './audio.js?v=31';
+import { t, getLang, toggleLang } from './i18n.js?v=31';
 
 const qs = new URLSearchParams(location.search);
 const AUTOPLAY = qs.get('autoplay') === '1';
@@ -111,6 +111,7 @@ function newStage(n){
   S.setStage(G.stageData);
   S.setDepth(Math.min(1, (G.stageNum - 1) / 9));
   if (G.stageData.boss) toast(t('bossAppear'));
+  else if (n > 1 && (n - 1) % 3 === 0) toast(t('biome_' + G.stageData.biome));
   G.state = 'aim';
   G.aimAngle = Math.PI / 2;
   updateAimTarget();
@@ -417,6 +418,11 @@ function sink(type, e){
     SND.crackSnd();
     popup(e.x, e.y - 20, '+' + fmt(gain), '');
     hud();
+  } else if (type === 'vent'){
+    S.bubbleBurst(e.x, e.y + 8, 1);
+  } else if (type === 'rock'){
+    S.burst(e.x, e.y, 0xc8b88a, 6, 160);
+    SND.crackSnd();
   } else if (type === 'wind'){
     S.burst(e.x, e.y, 0x3fd9c0, 4, 120);
     SND.windSnd();
@@ -569,7 +575,7 @@ function frameBody(now){
         G.flyTime += dt;
         if (G.flyTime > 20){ for (const b of G.live) sink('drain', { x: b.x }); G.live = []; }
         for (let i = G.live.length - 1; i >= 0; i--){
-          const alive = stepBall(G.live[i], G.stageData.pegs, G.stageData.bumpers, G.stageData.funnel, dt, sink, { pierce: G.upg.pierce > 0, boss: G.stageData.boss });
+          const alive = stepBall(G.live[i], G.stageData.pegs, G.stageData.bumpers, G.stageData.funnel, dt, sink, { pierce: G.upg.pierce > 0, boss: G.stageData.boss, vents: G.stageData.vents, rocks: G.stageData.rocks });
           if (!alive) G.live.splice(i, 1);
         }
         if (G.live.length === 0){

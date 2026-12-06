@@ -8,12 +8,14 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=30';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=31';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
   { bg: 0x030710, dust: 0x6bb8ff, rim: 0x16283e, molten: 0x2a5ad0 }, // hadal blue
   { bg: 0x080706, dust: 0x59f2d8, rim: 0x2e2a1c, molten: 0xe86a26 }, // hydrothermal vent
+  { bg: 0x0b3a4a, dust: 0xcffaff, rim: 0x2c7a86, molten: 0x44d0d8 }, // shallows
+  { bg: 0x0d0f12, dust: 0xd8c8a0, rim: 0x4a4230, molten: 0x9a8648 }, // shipwreck field
 ];
 
 export const FX = { shake: 1, flash: 1, particles: 1, shockwave: 1, bloom: 1, steam: 1, heatPulse: 1 };
@@ -568,12 +570,42 @@ export function createScene(canvas){
     bossMesh.dying = 0.0001;
   }
 
+  let ventFx = [];
+  function makeVent(v){
+    const g = new THREE.Group();
+    const col = new THREE.Mesh(new THREE.PlaneGeometry(v.w * 2, BOARD_H - v.y0),
+      new THREE.MeshBasicMaterial({ color: 0xff7a30, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false }));
+    col.position.set(v.x, v.y0 + (BOARD_H - v.y0) / 2, -5);
+    const vent = new THREE.Mesh(new THREE.ConeGeometry(26, 34, 8), new THREE.MeshStandardMaterial({ color: 0x2a1a14, roughness: 0.8, emissive: 0xff5a1a, emissiveIntensity: 0.6 }));
+    vent.position.set(v.x, BOARD_H - 24, 2);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xff7a30, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+    glow.scale.set(110, 110, 1);
+    glow.position.set(v.x, BOARD_H - 40, 4);
+    g.add(col, vent, glow);
+    stageGroup.add(g);
+    ventFx.push({ col, glow });
+  }
+  function makeRock(rk){
+    const g = new THREE.Group();
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(rk.r, 1),
+      new THREE.MeshStandardMaterial({ color: 0x5a4f3c, roughness: 0.9, metalness: 0.1, emissive: 0x2a2416, emissiveIntensity: 0.6, flatShading: true }));
+    m.rotation.set(Math.random() * 3, Math.random() * 3, 0);
+    const rim = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xc8b070, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
+    rim.scale.set(rk.r * 3.6, rk.r * 3.6, 1);
+    rim.position.z = -2;
+    g.add(rim, m);
+    g.position.set(rk.x, rk.y, 0);
+    stageGroup.add(g);
+  }
+
   function setStage(data){
     clearStage();
     data.pegs.forEach(makePeg);
     data.bumpers.forEach(makeBumper);
     if (data.funnel) makeFunnel(data.funnel);
     if (data.boss) makeBoss(data.boss);
+    (data.vents || []).forEach(makeVent);
+    (data.rocks || []).forEach(makeRock);
     setTheme(data.theme);
   }
 
@@ -583,6 +615,7 @@ export function createScene(canvas){
     bumperMeshes = [];
     funnelMesh = null; funnelGlow = null;
     bossMesh = null;
+    ventFx = [];
   }
 
   function setTheme(i){
@@ -929,6 +962,7 @@ export function createScene(canvas){
       if (up) up.rotation.z = Math.sin(t * 1.4) * 0.12 - 0.1; // breathing shell
       if (funnelGlow) funnelGlow.material.opacity = 0.3 + Math.sin(t * 2.4) * 0.12;
     }
+    for (const v of ventFx){ v.col.material.opacity = 0.13 + Math.sin(t * 3 + v.col.position.x) * 0.05; v.glow.material.opacity = 0.7 + Math.sin(t * 5) * 0.2; }
     // boss animation
     if (bossMesh){
       const bm = bossMesh;

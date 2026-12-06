@@ -1,5 +1,5 @@
 // gen.js — seeded stage composition. Same (seed, stage) => same layout.
-import { hash32, mulberry32, pick, irand, frand } from './rng.js?v=30';
+import { hash32, mulberry32, pick, irand, frand } from './rng.js?v=31';
 
 export const BOARD_W = 540;
 export const BOARD_H = 960;
@@ -194,7 +194,33 @@ function bossLayout(rng, stage, seedStr){
   return { seed: seedStr, stage, arche: 'boss', pegs, bumpers, funnel: null, boss, theme: (stage - 1) % 3 };
 }
 
+export const BIOMES = ['shallows', 'vent', 'wreck', 'abyss'];
+const BIOME_THEME = { shallows: 3, vent: 2, wreck: 4, abyss: 0 };
 export function generateStage(seedStr, stage){
+  const d = baseStage(seedStr, stage);
+  const biome = BIOMES[Math.floor((stage - 1) / 3) % BIOMES.length];
+  const rng = mulberry32(hash32(seedStr + '#biome') ^ (stage * 40503));
+  d.biome = biome;
+  d.theme = BIOME_THEME[biome];
+  d.vents = []; d.rocks = [];
+  if (biome === 'vent'){
+    const n = irand(rng, 2, 3);
+    const xs = [110, 270, 430].sort(() => rng() - 0.5).slice(0, n);
+    for (const x of xs) d.vents.push({ x: x + frand(rng, -20, 20), w: 34, y0: 560 });
+  } else if (biome === 'wreck'){
+    let guard = 0;
+    while (d.rocks.length < 3 && guard++ < 80){
+      const x = frand(rng, 90, 450), y = frand(rng, 380, 650), r = frand(rng, 18, 26);
+      if (!farEnough(d.pegs, x, y, r + 30)) continue;
+      if (!farEnough(d.bumpers, x, y, r + 60)) continue;
+      if (!farEnough(d.rocks, x, y, 90)) continue;
+      d.rocks.push({ x, y, r });
+    }
+  }
+  return d;
+}
+
+function baseStage(seedStr, stage){
   const rng = mulberry32(hash32(seedStr) ^ (stage * 2654435761));
   if (stage % 3 === 0) return bossLayout(rng, stage, seedStr);
   const arche = pick(rng, ARCHETYPES);
