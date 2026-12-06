@@ -1,10 +1,11 @@
 // main.js — Clockwork Pinball game orchestration.
-import { generateStage, PEG_STYLE, BOARD_W, BOARD_H, bossAt } from './gen.js?v=42';
-import { makeBall, stepBall, simulateShot } from './physics.js?v=42';
-import { createScene } from './scene.js?v=42';
-import * as SND from './audio.js?v=42';
-import { hash32 } from './rng.js?v=42';
-import { t, getLang, toggleLang } from './i18n.js?v=42';
+import { generateStage, PEG_STYLE, BOARD_W, BOARD_H, bossAt } from './gen.js?v=43';
+import { makeBall, stepBall, simulateShot } from './physics.js?v=43';
+import { createScene } from './scene.js?v=43';
+import * as SND from './audio.js?v=43';
+import { hash32 } from './rng.js?v=43';
+import { t, getLang, toggleLang } from './i18n.js?v=43';
+import * as U from './upgrades.js?v=43';
 
 const qs = new URLSearchParams(location.search);
 const AUTOPLAY = qs.get('autoplay') === '1';
@@ -33,15 +34,14 @@ const S = createScene(canvas);
 
 // ---- campaign save (separate key; existing cp:best / cp:lang untouched) ----
 const CAMP_KEY = 'cp:camp';
-const UPG_IDS = ['pierce', 'volt', 'split', 'magnet', 'blast'];
-const UPG_CAP = { pierce: 3, volt: 5, split: 5, magnet: 5, blast: 5 };
+const UPG_IDS = U.UPG_IDS;
 const TREE = {
   lungs:  { max: 3, cost: (lv) => 8 + lv * 8 },
   amp:    { max: 5, cost: (lv) => 6 + lv * 6 },
   hunter: { max: 3, cost: (lv) => 10 + lv * 10 },
   vision: { max: 1, cost: () => 25 },
 };
-function emptyUpg(){ return { pierce: 0, volt: 0, split: 0, magnet: 0, blast: 0 }; }
+function emptyUpg(){ const o = {}; for (const id of U.UPG_IDS) o[id] = 0; return o; }
 function loadCamp(){
   let c = {};
   try { c = JSON.parse(localStorage.getItem(CAMP_KEY) || '{}') || {}; } catch (e) { c = {}; }
@@ -66,8 +66,9 @@ const G = {
   stageNum: 1,
   stageData: null,
   live: [],           // live balls in flight (split upgrade adds more)
-  upg: { pierce: 0, volt: 0, split: 0, magnet: 0, blast: 0 },
+  upg: emptyUpg(),
   relics: [],
+  wells: [], zone: { x: 270, w: 0 }, zoneUsed: 0, wallBonus: 0, wallCool: 0,
   pegCount: 0,
   lastDeath: 'drain',
   score: 0,
@@ -145,6 +146,7 @@ function showPanel(name){
 function newStage(n){
   G.stageNum = n;
   G.stageData = generateStage(G.seed, n);
+  G.wells = []; G.zoneUsed = 0;
   S.setStage(G.stageData);
   S.setDepth(Math.min(1, (G.stageNum - 1) / 9));
   if (G.stageData.boss) toast(t('bossAppear'));
@@ -180,8 +182,11 @@ function launch(){
   G.balls--;
   G.combo = 0; G.mult = 1; G.crit = false; G.shotScore = 0; G.flyTime = 0;
   const speed = 1000;
-  G.pegCount = 0;
-  G.live = [makeBall(LAUNCH_X, LAUNCH_Y, Math.cos(G.aimAngle) * speed, Math.sin(G.aimAngle) * speed)];
+  G.pegCount = 0; G.wallBonus = 0;
+  const b0 = makeBall(LAUNCH_X, LAUNCH_Y, Math.cos(G.aimAngle) * speed, Math.sin(G.aimAngle) * speed);
+  b0.pierceLeft = U.pierceCharges(G.upg.pierce);
+  b0.floorLeft = U.floorBounces(G.upg.reflect) + (has('anchor') ? 1 : 0);
+  G.live = [b0];
   G.state = 'fly';
   S.setAim(0, 0, null);
   S.muzzleFlash();
@@ -213,11 +218,11 @@ function endShot(kind){
 }
 
 function draftUpgrades(){
-  const pool = UPG_IDS.filter(id => G.upg[id] < UPG_CAP[id]);
+  const pool = UPG_IDS.filter(id => G.upg[id] < U.UPG_MAX);
   for (let i = pool.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
   return pool.slice(0, 3 + (G.mode === 'camp' ? camp.tree.vision : 0));
 }
-const RELIC_POOL = ['coil', 'tide', 'pearl', 'lens', 'core', 'shell'];
+const RELIC_POOL = U.RELIC_IDS;
 const has = (id) => G.relics.includes(id);
 function renderRelics(){
   const r = el('relic-list');
@@ -239,7 +244,9 @@ function buildRelicDraft(){
   box.appendChild(h);
   const rowEl = document.createElement('div');
   rowEl.className = 'draft-row';
-  const relPool = RELIC_POOL.filter(x => !has(x));
+  let relPool = RELIC_POOL.filter(x => !has(x));
+  const ready = relPool.filter(x => !U.RELIC_REQ[x] || G.upg[U.RELIC_REQ[x]] > 0);
+  if (ready.length >= 3) relPool = ready;
   for (let i = relPool.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [relPool[i], relPool[j]] = [relPool[j], relPool[i]]; }
   for (const id of relPool.slice(0, 3 + (G.mode === 'camp' ? camp.tree.vision : 0))){
     const b = document.createElement('button');
@@ -268,7 +275,7 @@ function buildDraft(){
     const lv = G.upg[id] + 1;
     const b = document.createElement('button');
     b.className = 'draft-card';
-    b.innerHTML = '<b>' + t('upg_' + id) + (lv > 1 ? ' Lv' + lv : '') + '</b><span>' + t('upg_' + id + '_d') + '</span>';
+    b.innerHTML = '<b>' + t('upg_' + id) + ' Lv' + lv + '</b><span>' + t('upg_' + id + '_d') + '<br><i style="color:#b8fff2;font-style:normal">' + U.upgStat(id, lv, getLang() === 'ko') + '</i></span>';
     b.addEventListener('click', () => {
       SND.uiClick();
       G.upg[id]++;
@@ -329,7 +336,7 @@ const row = (k, v) => `<div class="srow"><span>${k}</span><b>${v}</b></div>`;
 function scorePegHit(e){
   G.combo++;
   G.maxCombo = Math.max(G.maxCombo, G.combo);
-  let gain = Math.round(PEG_STYLE[e.kind].score * G.mult * (G.crit ? 2 : 1) * G.ecoMult * (has('lens') ? 1.25 : 1) * (G.mode === 'camp' ? 1 + 0.08 * camp.tree.amp : 1));
+  let gain = Math.round(PEG_STYLE[e.kind].score * G.mult * (G.crit ? 2 : 1) * G.ecoMult * (has('lens') ? 1.25 : 1) * (1 + G.wallBonus) * (G.mode === 'camp' ? 1 + 0.08 * camp.tree.amp : 1));
   if (e.kind === 'mult') G.mult = Math.min(G.mult + 1, 6);
   if (e.kind === 'crit') G.crit = true;
   G.score += gain;
@@ -371,23 +378,27 @@ function scorePegHit(e){
   }
   if (!e.chained && G.upg.volt > 0){
     G.pegCount++;
-    const interval = Math.max(2, 5 - G.upg.volt - (has('core') ? 1 : 0));
+    const interval = Math.max(2, U.VOLT_INT[G.upg.volt] - (has('core') ? 1 : 0));
     if (G.pegCount % interval === 0){
-      const next = G.stageData.pegs.filter(p => !p.lit)
-        .map(p => ({ p, d: (p.x - e.x) ** 2 + (p.y - e.y) ** 2 }))
-        .sort((a, b) => a.d - b.d)[0];
-      if (next){
-        S.lightning(e.x, e.y, next.p.x, next.p.y);
+      let cx = e.x, cy = e.y;
+      for (let k = 0; k < U.voltArcs(G.upg.volt); k++){
+        const next = G.stageData.pegs.filter(p => !p.lit)
+          .map(p => ({ p, d: (p.x - cx) ** 2 + (p.y - cy) ** 2 }))
+          .sort((a, b) => a.d - b.d)[0];
+        if (!next) break;
+        S.lightning(cx, cy, next.p.x, next.p.y);
         S.burst(next.p.x, next.p.y, 0x9fd8ff, 7, 220);
         SND.zapSnd();
         next.p.hp = 0; next.p.lit = true;
+        if (has('storm')) stormBlast(next.p.x, next.p.y);
         scorePegHit({ id: next.p.id, x: next.p.x, y: next.p.y, kind: next.p.kind, chained: true });
+        cx = next.p.x; cy = next.p.y;
       }
     }
   }
   // blast: the first peg of a shot detonates and chain-lights neighbors
   if (!e.chained && G.combo === 1 && G.upg.blast > 0){
-    const R = 55 + 22 * G.upg.blast;
+    const R = U.blastR(G.upg.blast);
     S.shockwave(e.x, e.y, 0xff8a3c, R * 1.4);
     S.addTrauma(0.2);
     for (const p of G.stageData.pegs){
@@ -398,16 +409,57 @@ function scorePegHit(e){
       }
     }
   }
+  if (G.upg.reso > 0 && (!e.reso || (has('blackpearl') && (e.depth || 0) < 2))) resonate(e);
+  if (has('singularity') && !e.chained && G.combo % 5 === 0) spawnWell(e.x, e.y);
   hud();
 }
+
+// resonance: lighting a peg lights the nearest pegs of the same kind
+function resonate(e){
+  const n = U.resoCount(G.upg.reso) + (has('blackpearl') ? 2 : 0);
+  const range = U.resoRange(G.upg.reso);
+  const near = G.stageData.pegs.filter(p => !p.lit && p.kind === e.kind)
+    .map(p => ({ p, d: (p.x - e.x) ** 2 + (p.y - e.y) ** 2 }))
+    .filter(o => o.d < range * range).sort((a, b) => a.d - b.d).slice(0, n);
+  for (const { p } of near){
+    S.lightning(e.x, e.y, p.x, p.y);
+    p.hp = 0; p.lit = true;
+    scorePegHit({ id: p.id, x: p.x, y: p.y, kind: p.kind, chained: true, reso: true, depth: (e.depth || 0) + 1 });
+  }
+}
+
+// storm core: a small blast around a volt-struck peg
+function stormBlast(x, y){
+  S.shockwave(x, y, 0x9fd8ff, 110);
+  let k = 0;
+  for (const p of G.stageData.pegs){
+    if (p.lit || k >= 4) continue;
+    if ((p.x - x) ** 2 + (p.y - y) ** 2 < 70 * 70){
+      p.hp = 0; p.lit = true; k++;
+      scorePegHit({ id: p.id, x: p.x, y: p.y, kind: p.kind, chained: true });
+    }
+  }
+}
+
+// maelstrom: a whirlpool that pulls balls for a short time
+function spawnWell(x, y){
+  if (!G.upg.well && !has('singularity')) return;
+  const lv = Math.max(1, G.upg.well);
+  G.wells.push({ x, y, R: U.wellR(lv), str: U.wellStr(lv), t: U.wellDur(lv) * (has('singularity') ? 1.5 : 1), pulse: 0 });
+  if (G.wells.length > 3) G.wells.shift();
+  S.shockwave(x, y, 0x7fb8ff, U.wellR(lv) * 1.2);
+}
+const zoneLv = () => G.upg.zone || (has('eye') ? 3 : 0);
 
 // split upgrade: clone the live ball on bumper/bomb hits
 function maybeSplit(x, y){
   if (G.upg.split <= 0 || G.state !== 'fly') return;
-  const cap = Math.min(3, 1 + G.upg.split);
+  const cap = U.SPLIT_CAP[G.upg.split] + (has('mirror') ? 1 : 0);
   if (G.live.length >= cap || !G.live.length) return;
   const src = G.live[0];
-  G.live.push(makeBall(x, y, -src.vx * 0.9, src.vy * 0.5 - 160));
+  const nb = makeBall(x, y, -src.vx * 0.9, src.vy * 0.5 - 160);
+  if (has('mirror')){ nb.pierceLeft = src.pierceLeft; nb.floorLeft = src.floorLeft; }
+  G.live.push(nb);
   S.burst(x, y, 0x9af2e0, 10, 260);
   SND.uiClick();
 }
@@ -452,6 +504,7 @@ function sink(type, e){
     S.addTrauma(0.1);
     SND.bumperSnd();
     maybeSplit(e.x, e.y);
+    spawnWell(e.x, e.y);
     S.bubbleBurst(e.x, e.y, 4);
     const gain = Math.round(250 * G.mult * (G.crit ? 2 : 1) * G.ecoMult);
     G.score += gain;
@@ -503,7 +556,33 @@ function sink(type, e){
     if (G.balls < MAX_BALLS) G.balls++;
     toast(t('freeBall'));
     G.lastDeath = 'catch';
+  } else if (type === 'wall'){
+    if (G.upg.rico > 0 && performance.now() - G.wallCool > 90){
+      G.wallCool = performance.now();
+      G.wallBonus = Math.min(U.ricoCap(G.upg.rico), G.wallBonus + U.ricoStep(G.upg.rico));
+      const b = G.live[0];
+      if (b) popup(b.x, b.y, '×' + (1 + G.wallBonus).toFixed(2), '');
+    }
+  } else if (type === 'floor'){
+    S.burst(e.x, BOARD_H - 14, 0x59f2d8, 14, 300);
+    S.shockwave(e.x, BOARD_H - 14, 0x59f2d8, 90);
+    SND.bumperSnd();
+    toast(t('rebound'));
   } else if (type === 'drain'){
+    const zl = zoneLv();
+    if (zl && G.state === 'fly' && Math.abs(e.x - G.zone.x) < G.zone.w / 2){
+      const zb = Math.round(U.zoneBonus(zl) * (has('eye') ? 1.5 : 1));
+      G.score += zb; G.shotScore += zb;
+      popup(e.x, BOARD_H - 60, '+' + fmt(zb), 'crit');
+      S.burst(e.x, BOARD_H - 10, 0xffd66b, 26, 420);
+      S.shockwave(e.x, BOARD_H - 10, 0xffd66b, 160);
+      const refunds = U.zoneRefunds(G.upg.zone) + (has('eye') ? 1 : 0);
+      if (G.zoneUsed < refunds && G.balls < MAX_BALLS){
+        G.zoneUsed++; G.balls++; G.lastDeath = 'zone';
+        toast(t('zoneHit') + ' ' + t('refund'));
+      } else toast(t('zoneHit'));
+      hud();
+    }
     S.bubbleBurst(e.x, BOARD_H - 8, 10);
     SND.drainSnd();
     G.lastDeath = 'drain';
@@ -641,7 +720,7 @@ function frameBody(now){
         G.flyTime += dt;
         if (G.flyTime > 20){ for (const b of G.live) sink('drain', { x: b.x }); G.live = []; }
         for (let i = G.live.length - 1; i >= 0; i--){
-          const alive = stepBall(G.live[i], G.stageData.pegs, G.stageData.bumpers, G.stageData.funnel, dt, sink, { pierce: G.upg.pierce, magnet: G.upg.magnet, boss: G.stageData.boss, vents: G.stageData.vents, rocks: G.stageData.rocks });
+          const alive = stepBall(G.live[i], G.stageData.pegs, G.stageData.bumpers, G.stageData.funnel, dt, sink, { pierce: G.upg.pierce, magnet: G.upg.magnet, wells: G.wells, boss: G.stageData.boss, vents: G.stageData.vents, rocks: G.stageData.rocks });
           if (!alive) G.live.splice(i, 1);
         }
         if (G.live.length === 0){
@@ -652,6 +731,19 @@ function frameBody(now){
         }
       }
     }
+    // wells + bonus zone upkeep
+    for (let i = G.wells.length - 1; i >= 0; i--){
+      const w = G.wells[i];
+      w.t -= dt; w.pulse += dt;
+      if (w.pulse > 0.5){ w.pulse = 0; S.shockwave(w.x, w.y, 0x7fb8ff, w.R); }
+      if (w.t <= 0) G.wells.splice(i, 1);
+    }
+    const zl = zoneLv();
+    if (zl && (G.state === 'aim' || G.state === 'fly')){
+      G.zone.w = U.zoneW(zl) * (has('eye') ? 1.5 : 1);
+      G.zone.x = BOARD_W / 2 + Math.sin(elapsed * 0.9) * (BOARD_W / 2 - G.zone.w / 2 - 14);
+      S.setZone(G.zone.x, G.zone.w, true);
+    } else S.setZone(0, 0, false);
     G.ball = G.live[0] || null; // compat for verification hooks
     autoplayStep(dt);
   }
@@ -731,7 +823,7 @@ function aimBest(){
 }
 
 window.__cp = {
-  G, camp, saveCamp, applyRelic, buildDraft, renderTitle, launch, FX: S.FX, debug: S.debug, aimBest, clearTrail: S.clearTrail,
+  G, camp, saveCamp, applyRelic, buildDraft, renderTitle, launch, sink, spawnWell, resonate, scorePegHit, FX: S.FX, debug: S.debug, aimBest, clearTrail: S.clearTrail,
   setAimDeg(deg){ G.aimAngle = Math.max(MIN_ANG, Math.min(MAX_ANG, deg * Math.PI / 180)); updateAimTarget(); },
   start(seed){ startGame(seed); },
   pegsLeft(){ return G.stageData ? G.stageData.pegs.filter(p => !p.lit).length : -1; },

@@ -9,7 +9,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=42';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=43';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
@@ -827,6 +827,18 @@ export function createScene(canvas){
     }
   }
 
+  // bonus zone strip on the floor (golden current)
+  const zoneMat = (op) => new THREE.MeshBasicMaterial({ color: 0xffd66b, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false });
+  const zoneBar = new THREE.Mesh(new THREE.PlaneGeometry(1, 8), zoneMat(0.9));
+  const zoneGlow = new THREE.Mesh(new THREE.PlaneGeometry(1, 54), zoneMat(0.18));
+  zoneBar.position.set(0, BOARD_H - 5, 30); zoneGlow.position.set(0, BOARD_H - 24, 29);
+  zoneBar.visible = zoneGlow.visible = false;
+  scene.add(zoneBar); scene.add(zoneGlow);
+  function setZone(x, w, show){
+    zoneBar.visible = zoneGlow.visible = !!show;
+    if (show){ zoneBar.position.x = zoneGlow.position.x = x; zoneBar.scale.x = zoneGlow.scale.x = w; }
+  }
+
   function setBall(x, y, visible){
     ball.visible = visible;
     ballGlow.visible = visible;
@@ -1235,7 +1247,7 @@ export function createScene(canvas){
   return {
     setStage, clearStage, setTheme, lightPeg, setBall, setExtraBalls, hideBallLight, setAim, setAimTarget,
     burst, shardBurst, shockwave, bumperPulseAt, addTrauma, muzzleFlash, setHeat, update, resize, FX, debug, clearTrail, crackPeg, lightning,
-    setBoss, bossPulse, bossDie,
+    setBoss, bossPulse, bossDie, setZone,
     whaleActive, schoolActive, setDepth, bubbleBurst, setWhaleDur,
   };
 }
