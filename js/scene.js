@@ -8,7 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=20';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=21';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
@@ -430,7 +430,9 @@ export function createScene(canvas){
     const rec = pegMeshes.get(id);
     if (!rec || rec.state === 'lit' || rec.state === 'gone') return;
     rec.state = 'cracked';
-    rec.gem.material.emissiveIntensity = 0.9;
+    rec.gem.rotation.z = 0.5 + Math.random() * 0.5; // knocked askew
+    rec.gem.material.color.setHex(rec.color).multiplyScalar(0.4);
+    rec.gem.material.emissiveIntensity = 0.55;
     if (FX.flash){ rec.glow.material.opacity = 0.4; rec.glow.scale.set(44, 44, 1); }
   }
 
@@ -696,7 +698,7 @@ export function createScene(canvas){
 
     for (const rec of pegMeshes.values()){
       if (rec.state === 'cracked'){
-        rec.gem.material.emissiveIntensity = 0.9 + Math.sin(t * 3 + rec.pulse) * 0.15;
+        rec.gem.material.emissiveIntensity = 0.55 + Math.sin(t * 3 + rec.pulse) * 0.1;
         rec.glow.material.opacity = Math.max(0, rec.glow.material.opacity - dt * 1.5);
         continue;
       }
