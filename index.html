@@ -97,6 +97,16 @@
     padding: 12px 0; cursor: pointer; margin-top: 6px;
   }
   .big-btn:hover { background: #b8fff2; }
+  .draft-title { font-size: 11px; color: var(--brass-dim); letter-spacing: 3px; margin: 16px 0 8px; }
+  .draft-row { display: flex; gap: 8px; margin-bottom: 4px; }
+  .draft-card {
+    flex: 1; font-family: inherit; text-align: left; cursor: pointer; border-radius: 0;
+    background: rgba(89,242,216,.04); border: 1px solid var(--brass-dim);
+    color: var(--brass); padding: 10px 9px; min-width: 0;
+  }
+  .draft-card b { display: block; font-size: 13px; color: #b8fff2; letter-spacing: 1px; margin-bottom: 5px; }
+  .draft-card span { display: block; font-size: 10px; line-height: 1.55; color: var(--brass-dim); }
+  .draft-card:hover { border-color: var(--brass); background: rgba(89,242,216,.12); }
   .credit { font-size: 9px; color: #1c3a38; letter-spacing: 2px; margin-top: 14px; }
   .srow {
     display: flex; justify-content: space-between; gap: 30px;
@@ -113,7 +123,7 @@
   }
   #loading.hide { display: none; }
 </style>
-<script type="module">import { zzfx, ZZFX } from './js/vendor/zzfx.js?v=21'; window.zzfx = zzfx; window.ZZFX = ZZFX;</script>
+<script type="module">import { zzfx, ZZFX } from './js/vendor/zzfx.js?v=22'; window.zzfx = zzfx; window.ZZFX = ZZFX;</script>
 <script type="importmap">
 {
   "imports": {
@@ -166,6 +176,7 @@
     <div class="card">
       <h2 data-i18n="stageClear">단계 클리어</h2>
       <div id="clear-stats"></div>
+      <div id="draft"></div>
       <button class="big-btn" id="btn-next" data-i18n="nextStage">다음 단계</button>
     </div>
   </div>
@@ -180,6 +191,6 @@
 
   <div id="loading" data-i18n="loading">기어 조립 중…</div>
 </div>
-<script type="module" src="js/main.js?v=21"></script>
+<script type="module" src="js/main.js?v=22"></script>
 </body>
 </html>

@@ -8,7 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=21';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=22';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
@@ -526,6 +526,28 @@ export function createScene(canvas){
   let trailPts = [];
   function clearTrail(){ trailPts = []; trail.visible = false; }
 
+  // extra balls for the split upgrade (no trail, no light — those stay on ball #1)
+  const extraBalls = [];
+  for (let i = 0; i < 2; i++){
+    const m = ball.clone();
+    const gl = ballGlow.clone();
+    m.visible = gl.visible = false;
+    scene.add(m, gl);
+    extraBalls.push({ m, gl });
+  }
+  function setExtraBalls(list){
+    for (let i = 0; i < extraBalls.length; i++){
+      const e = extraBalls[i];
+      if (i < list.length){
+        e.m.visible = e.gl.visible = true;
+        e.m.position.set(list[i].x, list[i].y, 4);
+        e.gl.position.set(list[i].x, list[i].y, 3);
+      } else {
+        e.m.visible = e.gl.visible = false;
+      }
+    }
+  }
+
   function setBall(x, y, visible){
     ball.visible = visible;
     ballGlow.visible = visible;
@@ -834,7 +856,7 @@ export function createScene(canvas){
     };
   }
   return {
-    setStage, clearStage, setTheme, lightPeg, setBall, hideBallLight, setAim, setAimTarget,
+    setStage, clearStage, setTheme, lightPeg, setBall, setExtraBalls, hideBallLight, setAim, setAimTarget,
     burst, shardBurst, shockwave, bumperPulseAt, addTrauma, muzzleFlash, setHeat, update, resize, FX, debug, clearTrail, crackPeg, lightning,
   };
 }

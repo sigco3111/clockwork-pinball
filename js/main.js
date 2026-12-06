@@ -1,9 +1,9 @@
 // main.js — Clockwork Pinball game orchestration.
-import { generateStage, PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=21';
-import { makeBall, stepBall, simulateShot } from './physics.js?v=21';
-import { createScene } from './scene.js?v=21';
-import * as SND from './audio.js?v=21';
-import { t, getLang, toggleLang } from './i18n.js?v=21';
+import { generateStage, PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=22';
+import { makeBall, stepBall, simulateShot } from './physics.js?v=22';
+import { createScene } from './scene.js?v=22';
+import * as SND from './audio.js?v=22';
+import { t, getLang, toggleLang } from './i18n.js?v=22';
 
 const qs = new URLSearchParams(location.search);
 const AUTOPLAY = qs.get('autoplay') === '1';
@@ -34,7 +34,10 @@ const G = {
   seed: qs.get('seed') || randomSeed(),
   stageNum: 1,
   stageData: null,
-  ball: null,
+  live: [],           // live balls in flight (split upgrade adds more)
+  upg: { pierce: 0, volt: 0, split: 0 },
+  pegCount: 0,
+  lastDeath: 'drain',
   score: 0,
   best: parseInt(localStorage.getItem('cp:best') || '0', 10),
   balls: START_BALLS,
@@ -112,6 +115,9 @@ function startGame(seed){
   G.score = 0;
   G.balls = START_BALLS;
   G.maxCombo = 0;
+  G.live = [];
+  G.upg = { pierce: 0, volt: 0, split: 0 };
+  G.pegCount = 0;
   showPanel(null);
   newStage(1);
 }
@@ -132,8 +138,9 @@ function launch(){
 
 function endShot(kind){
   S.setBall(0, 0, false);
+  S.setExtraBalls([]);
   S.hideBallLight();
-  G.ball = null;
+  G.live = [];
   const left = G.stageData.pegs.filter(p => !p.lit).length;
   if (G.shotScore >= FREE_BALL_SCORE && kind !== 'catch' && G.balls < MAX_BALLS){
     G.balls++;
@@ -151,9 +158,37 @@ function endShot(kind){
   hud();
 }
 
+const UPG_POOL = ['pierce', 'volt', 'split'];
+function buildDraft(){
+  const box = el('draft');
+  box.innerHTML = '';
+  const h = document.createElement('div');
+  h.className = 'draft-title';
+  h.textContent = t('upgTitle');
+  box.appendChild(h);
+  const rowEl = document.createElement('div');
+  rowEl.className = 'draft-row';
+  for (const id of UPG_POOL){
+    if (id === 'pierce' && G.upg.pierce > 0) continue;
+    const lv = G.upg[id] + 1;
+    const b = document.createElement('button');
+    b.className = 'draft-card';
+    b.innerHTML = '<b>' + t('upg_' + id) + (lv > 1 ? ' Lv' + lv : '') + '</b><span>' + t('upg_' + id + '_d') + '</span>';
+    b.addEventListener('click', () => {
+      SND.uiClick();
+      G.upg[id]++;
+      showPanel(null);
+      newStage(G.stageNum + 1);
+    });
+    rowEl.appendChild(b);
+  }
+  box.appendChild(rowEl);
+}
+
 function stageClear(){
   G.state = 'clear';
   SND.clearFanfare();
+  buildDraft();
   const stageBonus = G.stageNum * 1000;
   const ballBonus = G.balls * 500;
   G.score += stageBonus + ballBonus;
@@ -207,7 +242,33 @@ function scorePegHit(e){
   if (e.kind === 'crit'){ G.hitstop = Math.max(G.hitstop, 0.05); S.addTrauma(0.3); }
   popup(e.x, e.y - 18, '+' + fmt(gain), e.kind === 'crit' ? 'crit' : '');
   if (G.combo > 1 && G.combo % 5 === 0) toast(t('combo') + ' ' + G.combo);
+  if (!e.chained && G.upg.volt > 0){
+    G.pegCount++;
+    const interval = Math.max(2, 5 - G.upg.volt);
+    if (G.pegCount % interval === 0){
+      const next = G.stageData.pegs.filter(p => !p.lit)
+        .map(p => ({ p, d: (p.x - e.x) ** 2 + (p.y - e.y) ** 2 }))
+        .sort((a, b) => a.d - b.d)[0];
+      if (next){
+        S.lightning(e.x, e.y, next.p.x, next.p.y);
+        SND.zapSnd();
+        next.p.hp = 0; next.p.lit = true;
+        scorePegHit({ id: next.p.id, x: next.p.x, y: next.p.y, kind: next.p.kind, chained: true });
+      }
+    }
+  }
   hud();
+}
+
+// split upgrade: clone the live ball on bumper/bomb hits
+function maybeSplit(x, y){
+  if (G.upg.split <= 0 || G.state !== 'fly') return;
+  const cap = Math.min(3, 1 + G.upg.split);
+  if (G.live.length >= cap || !G.live.length) return;
+  const src = G.live[0];
+  G.live.push(makeBall(x, y, -src.vx * 0.9, src.vy * 0.5 - 160));
+  S.burst(x, y, 0x9af2e0, 10, 260);
+  SND.uiClick();
 }
 
 // jellyfish discharge: chain lightning arcs to the nearest unlit pegs
@@ -248,6 +309,7 @@ function sink(type, e){
     S.burst(e.x, e.y, 0x59f2d8, 8, 200);
     S.addTrauma(0.1);
     SND.bumperSnd();
+    maybeSplit(e.x, e.y);
     const gain = Math.round(250 * G.mult * (G.crit ? 2 : 1));
     G.score += gain;
     G.shotScore += gain;
@@ -267,6 +329,7 @@ function sink(type, e){
     S.addTrauma(0.55);
     G.hitstop = Math.max(G.hitstop, 0.07);
     SND.bombSnd();
+    maybeSplit(e.x, e.y);
   } else if (type === 'wind'){
     S.burst(e.x, e.y, 0x3fd9c0, 4, 120);
     SND.windSnd();
@@ -279,10 +342,10 @@ function sink(type, e){
   } else if (type === 'catch'){
     if (G.balls < MAX_BALLS) G.balls++;
     toast(t('freeBall'));
-    endShot('catch');
+    G.lastDeath = 'catch';
   } else if (type === 'drain'){
     SND.drainSnd();
-    endShot('drain');
+    G.lastDeath = 'drain';
   }
 }
 
@@ -386,16 +449,25 @@ function frame(now){
     if (G.state === 'aim'){
       S.setAim(LAUNCH_X, LAUNCH_Y, G.aimAngle, 190);
     }
-    if (G.state === 'fly' && G.ball){
+    if (G.state === 'fly' && G.live.length){
       if (G.hitstop > 0){
         G.hitstop -= rawDt; // freeze the struck ball only; effects keep running
       } else {
         G.flyTime += dt;
-        const alive = stepBall(G.ball, G.stageData.pegs, G.stageData.bumpers, G.stageData.funnel, dt, sink);
-        if (alive && G.flyTime > 20){ sink('drain', { x: G.ball.x }); }
-        else if (alive && G.ball) S.setBall(G.ball.x, G.ball.y, true);
+        if (G.flyTime > 20){ for (const b of G.live) sink('drain', { x: b.x }); G.live = []; }
+        for (let i = G.live.length - 1; i >= 0; i--){
+          const alive = stepBall(G.live[i], G.stageData.pegs, G.stageData.bumpers, G.stageData.funnel, dt, sink, { pierce: G.upg.pierce > 0 });
+          if (!alive) G.live.splice(i, 1);
+        }
+        if (G.live.length === 0){
+          endShot(G.lastDeath);
+        } else {
+          S.setBall(G.live[0].x, G.live[0].y, true);
+          S.setExtraBalls(G.live.slice(1).map(b => ({ x: b.x, y: b.y })));
+        }
       }
     }
+    G.ball = G.live[0] || null; // compat for verification hooks
     autoplayStep(dt);
   }
   S.update(dt, elapsed);

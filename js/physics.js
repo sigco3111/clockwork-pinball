@@ -1,6 +1,6 @@
 // physics.js — ball vs pegs/bumpers/walls/funnel. Pure logic, no rendering.
 // Board coords: x right, y down, 540x960. Ball launches from top center downward.
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=21';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=22';
 
 const GRAV = 1500;          // px/s^2
 const REST_PEG = 0.92;      // peg restitution
@@ -95,6 +95,13 @@ export function simulateShot(ball, pegs, bumpers, funnel, opts = {}){
       const rr = p.r + ball.r;
       const d2 = dx * dx + dy * dy;
       if (d2 >= rr * rr) continue;
+      if (opts.pierce && p.kind === 'bronze'){
+        p.hp = 0; p.lit = true;
+        combo++;
+        const g0 = Math.round(PEG_STYLE[p.kind].score * mult * (crit ? 2 : 1));
+        emit('peg', { id: p.id, x: p.x, y: p.y, kind: p.kind, combo, gain: g0, mult });
+        continue;
+      }
       const d = Math.sqrt(d2) || 0.01;
       const nx = dx / d, ny = dy / d;
       // push out of overlap
@@ -164,7 +171,7 @@ export function simulateShot(ball, pegs, bumpers, funnel, opts = {}){
 }
 
 // Live stepper for interactive play: same rules, but driven per frame.
-export function stepBall(ball, pegs, bumpers, funnel, dt, sink){
+export function stepBall(ball, pegs, bumpers, funnel, dt, sink, opts = {}){
   const steps = Math.max(1, Math.ceil(dt / STEP));
   const h = dt / steps;
   for (let s = 0; s < steps; s++){
@@ -199,6 +206,11 @@ export function stepBall(ball, pegs, bumpers, funnel, dt, sink){
       const rr = p.r + ball.r;
       const d2 = dx * dx + dy * dy;
       if (d2 >= rr * rr) continue;
+      if (opts.pierce && p.kind === 'bronze'){
+        p.hp = 0; p.lit = true;
+        sink('peg', { id: p.id, x: p.x, y: p.y, kind: p.kind });
+        continue;
+      }
       const d = Math.sqrt(d2) || 0.01;
       const nx = dx / d, ny = dy / d;
       ball.x = p.x + nx * (rr + 0.5);
