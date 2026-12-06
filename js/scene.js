@@ -7,7 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=10';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=11';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
@@ -659,6 +659,8 @@ export function createScene(canvas){
       viewport: (() => { const v = new THREE.Vector2(); renderer.getSize(v); return { w: v.x, h: v.y }; })(),
       canvas: { cw: canvas.clientWidth, ch: canvas.clientHeight, bw: canvas.width, bh: canvas.height },
       dpr: window.devicePixelRatio, pr: renderer.getPixelRatio(),
+      fish: fishSchool.map(f => ({ x: Math.round(f.position.x), y: Math.round(f.position.y), z: f.position.z,
+        mats: (() => { const out = []; f.traverse(c => { if (c.isMesh) out.push(Array.isArray(c.material) ? 'arr' : (c.material.type + ':' + (c.material.color ? c.material.color.getHexString() : '?'))); }); return out; })() })),
     };
   }
   return {
