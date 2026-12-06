@@ -5,7 +5,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=5';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=6';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
@@ -59,8 +59,8 @@ export function createScene(canvas){
   renderer.toneMappingExposure = 1.1;
 
   const camera = new THREE.OrthographicCamera(0, BOARD_W, 0, BOARD_H, -800, 800);
-  camera.position.set(BOARD_W / 2, BOARD_H / 2, 300);
-  camera.lookAt(BOARD_W / 2, BOARD_H / 2, 0);
+  camera.position.set(0, 0, 300);
+  camera.lookAt(0, 0, 0);
   const scene = new THREE.Scene();
 
   // env reflections for metal
@@ -289,8 +289,8 @@ export function createScene(canvas){
     const mag = FX.shake ? trauma * trauma * 9 : 0;
     const sx = mag > 0.05 ? Math.sin(t * 71) * mag : 0;
     const sy = mag > 0.05 ? Math.cos(t * 89) * mag : 0;
-    camera.position.x = BOARD_W / 2 + sx;
-    camera.position.y = BOARD_H / 2 + sy;
+    camera.position.x = sx;
+    camera.position.y = sy;
   }
 
   // ---- launcher ----
