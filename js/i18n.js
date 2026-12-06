@@ -1,7 +1,7 @@
 // i18n.js — KO/EN strings
 export const STR = {
   ko: {
-    title: '심해 핀볼',
+    title: '딥다이브 핀볼',
     subtitle: '빛이 닿지 않는 곳의 탄막',
     seedLabel: '시드',
     seedHint: '비우면 무작위',
@@ -29,7 +29,7 @@ export const STR = {
     upg_blast: '폭뢰구', upg_blast_d: '한 샷의 첫 페그가 폭발해 주변 페그를 연쇄 점등 (레벨당 반경 증가)',
     rel_core: '심연 코어', rel_core_d: '전기구 발동 주기 -1회 (최소 2)',
     rel_shell: '보스의 껍질', rel_shell_d: '보스 격파 시 구슬 +1',
-    modeCamp: '기본모드', modeFree: '자유모드',
+    modeCamp: '딥다이브 오디세이', modeFree: '프리 다이브',
     descCamp: '업그레이드·유물이 판이 끝나도 유지되는 영구 성장. 시드는 시스템이 지정.',
     descFree: '매 판 업그레이드 초기화. 시드를 숫자로 직접 선택.',
     pearls: '진주', campSeed: '이번 시드', campRuns: '도전 횟수', campBest: '최고 단계',
@@ -58,7 +58,7 @@ export const STR = {
     langBtn: 'EN',
   },
   en: {
-    title: 'ABYSSAL PINBALL',
+    title: 'DEEPDIVE PINBALL',
     subtitle: 'ricochet where light dies',
     seedLabel: 'SEED',
     seedHint: 'blank = random',
@@ -86,7 +86,7 @@ export const STR = {
     upg_blast: 'DEPTH CHARGE', upg_blast_d: 'First peg of a shot explodes and chain-lights neighbors (radius grows per level)',
     rel_core: 'ABYSS CORE', rel_core_d: 'Volt triggers 1 sooner (min 2)',
     rel_shell: 'BOSS SHELL', rel_shell_d: '+1 ball on boss kill',
-    modeCamp: 'CAMPAIGN', modeFree: 'FREE PLAY',
+    modeCamp: 'DEEPDIVE ODYSSEY', modeFree: 'FREE DIVE',
     descCamp: 'Upgrades and relics persist across runs. Seed is system-assigned.',
     descFree: 'Upgrades reset every run. Pick your own numeric seed.',
     pearls: 'PEARLS', campSeed: 'SEED THIS RUN', campRuns: 'RUNS', campBest: 'BEST STAGE',
