@@ -8,7 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=27';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=28';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
@@ -273,8 +273,8 @@ export function createScene(canvas){
   schoolGrp.visible = false;
   scene.add(schoolGrp);
   for (let i = 0; i < 26; i++){
-    const m = new THREE.Mesh(new THREE.ConeGeometry(6.5, 24, 4),
-      new THREE.MeshBasicMaterial({ color: 0x0a222c, transparent: true, opacity: 0.95, depthWrite: false }));
+    const m = new THREE.Mesh(new THREE.ConeGeometry(8, 30, 4),
+      new THREE.MeshBasicMaterial({ color: 0x17424f, transparent: true, opacity: 0.92, depthWrite: false }));
     schoolGrp.add(m);
     schoolEvt.fishes.push({ m, ox: (Math.random() - 0.5) * 400, oy: (Math.random() - 0.5) * 250, s: 0.6 + Math.random() * 0.9, ph: Math.random() * 6.28 });
   }

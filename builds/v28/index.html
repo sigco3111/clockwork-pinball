@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>심해 핀볼</title>
+<link rel="preload" href="assets/fonts/Galmuri11.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  @font-face {
+    font-family: 'Galmuri11';
+    src: url('assets/fonts/Galmuri11.woff2') format('woff2');
+    font-display: swap;
+  }
+  :root {
+    --brass: #59f2d8;
+    --brass-dim: #2a6a64;
+    --ink: #030609;
+    --panel: rgba(5, 9, 12, 0.92);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; background: var(--ink); overflow: hidden; }
+  body {
+    font-family: 'Galmuri11', monospace;
+    color: var(--brass);
+    -webkit-user-select: none; user-select: none;
+    touch-action: none;
+  }
+  #wrap { position: relative; width: 100%; height: 100%; }
+  #game { display: block; width: 100%; height: 100%; }
+
+  /* HUD */
+  #hud { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+  #hud-tl { position: absolute; top: 10px; left: 12px; font-size: 13px; line-height: 1.5; text-shadow: 0 0 6px #000; }
+  #hud-tl small { color: var(--brass-dim); font-size: 10px; letter-spacing: 1px; }
+  #hud-tc { position: absolute; top: 54px; left: 12px; text-align: left; }
+  #hud-score { font-size: 26px; color: #b8fff2; text-shadow: 0 0 14px rgba(89,242,216,.5); }
+  #eco-badge { display: none; margin-top: 4px; font-size: 13px; color: #0b2b26; background: #59f2d8; padding: 1px 8px; letter-spacing: 1px; }
+  #eco-badge.show { display: inline-block; animation: ecoPulse 0.8s infinite alternate; }
+  @keyframes ecoPulse { from { opacity: 1; } to { opacity: 0.55; } }
+  #hud-best { font-size: 10px; color: var(--brass-dim); letter-spacing: 2px; }
+  #hud-tr { position: absolute; top: 10px; right: 12px; display: flex; gap: 6px; pointer-events: auto; }
+  .sq-btn {
+    font-family: inherit; font-size: 13px; color: var(--brass);
+    background: transparent; border: 1px solid var(--brass-dim);
+    padding: 4px 8px; cursor: pointer; border-radius: 0;
+  }
+  .sq-btn:hover { border-color: var(--brass); color: #b8fff2; }
+  .sq-btn.off { color: #1c3a38; }
+  #hud-bl { position: absolute; bottom: 10px; left: 12px; display: flex; gap: 4px; align-items: center; font-size: 11px; }
+  #hud-balls i { width: 9px; height: 9px; background: var(--brass); transform: rotate(45deg); display: inline-block; box-shadow: 0 0 6px rgba(89,242,216,.6); }
+
+  /* popups */
+  #popups { position: absolute; inset: 0; pointer-events: none; z-index: 6; overflow: hidden; }
+  .pop {
+    position: absolute; transform: translate(-50%, -50%);
+    font-size: 15px; color: #b8fff2; text-shadow: 0 0 8px rgba(0,0,0,.9);
+    animation: popfly .95s ease-out forwards;
+  }
+  .pop.crit { color: #d8fff8; font-size: 18px; }
+  @keyframes popfly {
+    0% { opacity: 0; margin-top: 6px; }
+    15% { opacity: 1; }
+    100% { opacity: 0; margin-top: -34px; }
+  }
+  #toast {
+    position: absolute; bottom: 84px; left: 50%; transform: translateX(-50%);
+    font-size: 15px; color: #b8fff2; letter-spacing: 2px;
+    opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 6;
+    text-shadow: 0 0 12px rgba(89,242,216,.6);
+  }
+  #toast.show { opacity: 1; }
+
+  /* panels */
+  .panel {
+    position: absolute; inset: 0; display: none; z-index: 10;
+    align-items: center; justify-content: center;
+    background: rgba(4, 4, 6, 0.55);
+  }
+  .panel.show { display: flex; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--brass-dim);
+    padding: 26px 30px; text-align: center; min-width: 300px;
+    box-shadow: 0 0 40px rgba(0,0,0,.8), inset 0 0 24px rgba(89,242,216,.05);
+  }
+  .card h1 { font-size: 30px; color: #b8fff2; letter-spacing: 2px; text-shadow: 0 0 16px rgba(89,242,216,.5); margin-bottom: 2px; }
+  .card h2 { font-size: 22px; color: #b8fff2; letter-spacing: 3px; margin-bottom: 14px; }
+  .card .sub { font-size: 10px; color: var(--brass-dim); letter-spacing: 4px; margin-bottom: 18px; }
+  .seedrow { display: flex; gap: 6px; margin-bottom: 12px; align-items: center; }
+  .seedrow label { font-size: 10px; letter-spacing: 2px; color: var(--brass-dim); }
+  #seed-input {
+    flex: 1; font-family: inherit; font-size: 14px; color: var(--brass);
+    background: transparent; border: 1px solid var(--brass-dim); border-radius: 0;
+    padding: 8px 10px; outline: none;
+  }
+  #seed-input:focus { border-color: var(--brass); }
+  .big-btn {
+    width: 100%; font-family: inherit; font-size: 17px; letter-spacing: 3px;
+    background: var(--brass); color: #06110e; border: 0; border-radius: 0;
+    padding: 12px 0; cursor: pointer; margin-top: 6px;
+  }
+  .big-btn:hover { background: #b8fff2; }
+  .draft-title { font-size: 11px; color: var(--brass-dim); letter-spacing: 3px; margin: 16px 0 8px; }
+  .draft-row { display: flex; gap: 8px; margin-bottom: 4px; }
+  .draft-card {
+    flex: 1; font-family: inherit; text-align: left; cursor: pointer; border-radius: 0;
+    background: rgba(89,242,216,.04); border: 1px solid var(--brass-dim);
+    color: var(--brass); padding: 10px 9px; min-width: 0;
+  }
+  .draft-card b { display: block; font-size: 13px; color: #b8fff2; letter-spacing: 1px; margin-bottom: 5px; }
+  .draft-card span { display: block; font-size: 10px; line-height: 1.55; color: var(--brass-dim); }
+  .draft-card:hover { border-color: var(--brass); background: rgba(89,242,216,.12); }
+  .credit { font-size: 9px; color: #1c3a38; letter-spacing: 2px; margin-top: 14px; }
+  .srow {
+    display: flex; justify-content: space-between; gap: 30px;
+    font-size: 14px; padding: 5px 0; border-bottom: 1px solid #0e2422;
+  }
+  .srow b { color: #b8fff2; font-weight: normal; }
+  .newbest { margin-top: 10px; color: #d8fff8; letter-spacing: 3px; font-size: 15px; animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0.35; } }
+
+  #loading {
+    position: absolute; inset: 0; z-index: 20; display: flex;
+    align-items: center; justify-content: center; background: var(--ink);
+    font-size: 14px; letter-spacing: 3px; color: var(--brass-dim);
+  }
+  #loading.hide { display: none; }
+</style>
+<script type="module">import { zzfx, ZZFX } from './js/vendor/zzfx.js?v=28'; window.zzfx = zzfx; window.ZZFX = ZZFX;</script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div id="hud-tl">
+      <small data-i18n="stage">단계</small> <span id="hud-stage">1</span><br>
+      <small id="hud-seed">SEED · -</small>
+    </div>
+    <div id="hud-tc">
+      <div id="hud-score">0</div>
+      <div id="hud-best">BEST 0</div>
+      <div id="eco-badge">×2</div>
+    </div>
+    <div id="hud-tr">
+      <button class="sq-btn" id="btn-mute" title="sound">♪</button>
+      <button class="sq-btn" id="btn-lang">EN</button>
+      <button class="sq-btn" id="btn-pause" title="pause">Ⅱ</button>
+    </div>
+    <div id="hud-bl"><small data-i18n="balls" style="color:var(--brass-dim);font-size:10px;letter-spacing:2px;margin-right:6px">구슬</small><span id="hud-balls"></span></div>
+  </div>
+
+  <div id="popups"></div>
+  <div id="toast"></div>
+
+  <div class="panel" id="panel-title">
+    <div class="card">
+      <div class="sub">ABYSSAL PINBALL</div>
+      <h1 data-i18n="title">태엽 마도 핀볼</h1>
+      <div class="sub" data-i18n="subtitle">톱니와 구슬의 탄막</div>
+      <div class="seedrow">
+        <label data-i18n="seedLabel">시드</label>
+        <input id="seed-input" maxlength="24">
+        <button class="sq-btn" id="btn-random" data-i18n="">↻</button>
+      </div>
+      <button class="big-btn" id="btn-start" data-i18n="start">시작</button>
+      <div class="credit">KENNEY CC0 · THREE.JS · ZZFX · GALMURI OFL</div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-clear">
+    <div class="card">
+      <h2 data-i18n="stageClear">단계 클리어</h2>
+      <div id="clear-stats"></div>
+      <div id="draft"></div>
+      <button class="big-btn" id="btn-next" data-i18n="nextStage">다음 단계</button>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-over">
+    <div class="card">
+      <h2 data-i18n="gameOver">게임 오버</h2>
+      <div id="over-stats"></div>
+      <button class="big-btn" id="btn-retry" data-i18n="retry">다시 하기</button>
+    </div>
+  </div>
+
+  <div id="loading" data-i18n="loading">기어 조립 중…</div>
+</div>
+<script type="module" src="js/main.js?v=28"></script>
+</body>
+</html>
