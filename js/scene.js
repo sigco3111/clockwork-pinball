@@ -8,7 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=28';
+import { PEG_STYLE, BOARD_W, BOARD_H } from './gen.js?v=29';
 
 const THEMES = [
   { bg: 0x04070c, dust: 0x59f2d8, rim: 0x1c3a44, molten: 0x1a8ab0 }, // midnight zone
@@ -899,7 +899,7 @@ export function createScene(canvas){
       }
       if (rec.state === 'lit'){
         rec.fade += dt;
-        const k = rec.fade / 0.9;
+        const k = rec.fade / 0.6;
         rec.group.scale.setScalar(1 + Math.sin(Math.min(k, 1) * Math.PI) * 0.3);
         rec.gem.rotation.y += dt * 9;
         rec.glow.material.opacity = Math.max(0, 1 - k);

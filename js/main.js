@@ -1,9 +1,9 @@
 // main.js — Clockwork Pinball game orchestration.
-import { generateStage, PEG_STYLE, BOARD_W, BOARD_H, bossAt } from './gen.js?v=28';
-import { makeBall, stepBall, simulateShot } from './physics.js?v=28';
-import { createScene } from './scene.js?v=28';
-import * as SND from './audio.js?v=28';
-import { t, getLang, toggleLang } from './i18n.js?v=28';
+import { generateStage, PEG_STYLE, BOARD_W, BOARD_H, bossAt } from './gen.js?v=29';
+import { makeBall, stepBall, simulateShot } from './physics.js?v=29';
+import { createScene } from './scene.js?v=29';
+import * as SND from './audio.js?v=29';
+import { t, getLang, toggleLang } from './i18n.js?v=29';
 
 const qs = new URLSearchParams(location.search);
 const AUTOPLAY = qs.get('autoplay') === '1';
@@ -129,6 +129,7 @@ function startGame(seed){
 }
 
 function launch(){
+  if (G.state === 'aim' && G.balls <= 0){ gameOver(); return; }
   if (G.state !== 'aim' || G.balls <= 0) return;
   G.balls--;
   G.combo = 0; G.mult = 1; G.crit = false; G.shotScore = 0; G.flyTime = 0;
@@ -242,8 +243,16 @@ function scorePegHit(e){
   G.score += gain;
   G.shotScore += gain;
   S.lightPeg(e.id);
-  S.burst(e.x, e.y, PEG_STYLE[e.kind].color, e.kind === 'crit' ? 22 : 12, e.kind === 'crit' ? 340 : 240);
-  S.shardBurst(e.x, e.y, PEG_STYLE[e.kind].color, e.kind === 'bronze' ? 4 : 9);
+  const kc = PEG_STYLE[e.kind].color;
+  S.burst(e.x, e.y, kc, e.kind === 'crit' ? 22 : 12, e.kind === 'crit' ? 340 : 240);
+  S.shardBurst(e.x, e.y, kc, e.kind === 'bronze' ? 4 : 9);
+  // kind-specific death flourish (all from pooled systems)
+  if (e.kind === 'bronze'){ S.bubbleBurst(e.x, e.y, 6); }
+  else if (e.kind === 'crit'){ S.shockwave(e.x, e.y, kc, 90); S.addTrauma(0.15); }
+  else if (e.kind === 'mult'){ S.shardBurst(e.x, e.y, kc, 6); S.shockwave(e.x, e.y, kc, 70); }
+  else if (e.kind === 'wind'){ S.bubbleBurst(e.x, e.y, 9); S.shockwave(e.x, e.y, kc, 80); }
+  else if (e.kind === 'prism'){ S.shardBurst(e.x, e.y, 0xffffff, 8); S.burst(e.x, e.y, 0xffffff, 8, 300); }
+  else if (e.kind === 'weak'){ S.shockwave(e.x, e.y, kc, 100); S.burst(e.x, e.y, kc, 8, 320); }
   SND.pegPing(G.combo);
   S.setHeat(Math.min(G.combo / 15, 1));
   if (e.kind === 'crit'){ G.hitstop = Math.max(G.hitstop, 0.05); S.addTrauma(0.3); }
@@ -478,9 +487,17 @@ function autoplayStep(dt){
   }
 }
 
-// main loop
+// main loop — one bad frame must never kill the game (softlock guard)
 let last = performance.now(), elapsed = 0;
 function frame(now){
+  try {
+    frameBody(now);
+  } catch (e){
+    console.error('frame error', e);
+  }
+  requestAnimationFrame(frame);
+}
+function frameBody(now){
   const rawDt = Math.min((now - last) / 1000, 0.05);
   last = now;
   let dt = rawDt * TIMESCALE;
@@ -528,7 +545,6 @@ function frame(now){
     autoplayStep(dt);
   }
   S.update(dt, elapsed);
-  requestAnimationFrame(frame);
 }
 
 // boot
